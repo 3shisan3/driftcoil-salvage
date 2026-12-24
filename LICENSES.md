@@ -7,17 +7,37 @@
 
 | 组件 | 来源 | 许可证 | 可商用 | 备注 |
 |---|---|---|---|---|
-| 项目代码 | 原创 | MIT（待定） | 是 | |
-| 第三方库 | 待补 | 待补 | 待确认 | 引入前先登记 |
+| 项目代码（scripts/main.gd、tools/smoke_check.py 等） | 原创 | MIT | 是 | 2026 3shisan3 |
+| 第三方库 | 无 | — | — | 仅使用 Godot 4.7.2 内置 API |
 
 ## 素材
 
-| 类型 | 文件 / 来源 | 许可证 | 可商用 | 备注 |
-|---|---|---|---|---|
-| 美术 | 原创 / 待补 | 待补 | 待确认 | |
-| 音效 | 待补 | 待补 | 待确认 | |
-| 音乐 | 待补 | 待补 | 待确认 | |
-| 字体 | 待补（建议 OFL） | 待补 | 待确认 | 附许可证文件 |
+每个第三方文件一行（文件、来源 URL、作者、许可）：
+
+| 类型 | 项目内文件 | 来源（包 / 原始文件） | 来源 URL | 作者 | 许可证 |
+|---|---|---|---|---|---|
+| 美术 | `assets/sprites/tug.png` | Kenney Sci-Fi RTS · `PNG/Retina/Unit/scifiUnit_09.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/pod_orange.png` | Kenney Sci-Fi RTS · `PNG/Retina/Structure/scifiStructure_15.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/pod_orange_b.png` | Kenney Sci-Fi RTS · `PNG/Retina/Structure/scifiStructure_16.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/crate_blue.png` | Kenney Sci-Fi RTS · `PNG/Retina/Structure/scifiStructure_08.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/crate_orange.png` | Kenney Sci-Fi RTS · `PNG/Retina/Structure/scifiStructure_11.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/station.png` | Kenney Sci-Fi RTS · `PNG/Retina/Structure/scifiStructure_07.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/rock_a.png` | Kenney Sci-Fi RTS · `PNG/Retina/Environment/scifiEnvironment_05.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/rock_b.png` | Kenney Sci-Fi RTS · `PNG/Retina/Environment/scifiEnvironment_06.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/rock_c.png` | Kenney Sci-Fi RTS · `PNG/Retina/Environment/scifiEnvironment_07.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/rock_d.png` | Kenney Sci-Fi RTS · `PNG/Retina/Environment/scifiEnvironment_08.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/rock_e.png` | Kenney Sci-Fi RTS · `PNG/Retina/Environment/scifiEnvironment_19.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/rock_f.png` | Kenney Sci-Fi RTS · `PNG/Retina/Environment/scifiEnvironment_20.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 音效 | `assets/audio/cable_launch.ogg` | Kenney Interface Sounds · `Audio/pluck_001.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| 音效 | `assets/audio/salvage_ok.ogg` | Kenney Interface Sounds · `Audio/confirmation_001.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| 音效 | `assets/audio/hull_hit.ogg` | Kenney Interface Sounds · `Audio/error_001.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| 字体 | `assets/fonts/NotoSansSC-Medium.otf` | Noto Sans SC Medium（共享库 `noto-sans-sc-medium`） | https://github.com/notofonts/noto-cjk/raw/main/Sans/SubsetOTF/SC/NotoSansSC-Medium.otf | Google / Adobe（Noto CJK Project） | SIL OFL 1.1 |
+| 许可文本 | `assets/licenses/kenney-sci-fi-rts-License.txt` | Kenney Sci-Fi RTS 原始 `License.txt` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 许可文本 | `assets/licenses/kenney-interface-sounds-License.txt` | Kenney Interface Sounds 原始 `License.txt` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+
+- 音效与美术：来自共享素材库 `E:\Dev\Assets\`（`kenney-sci-fi-rts`、`kenney-interface-sounds`、`noto-sans-sc-medium`），CC0 1.0 无需署名（已保留原始 License.txt），OFL 1.1 字体随项目分发且未修改。
+- 音乐：暂无（M1/M4 补入时逐条登记）。
+- 背景星空与缆绳线为运行时代码绘制（程序化特效），不含第三方素材。
 
 ## 发布前检查
 

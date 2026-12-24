@@ -5,15 +5,15 @@
   "tech": "Godot 4.7.2 + GDScript (2D, Web + Windows)",
   "size": "XL",
   "phase": "M0",
-  "milestone": "立项骨架已建，Pages 200",
+  "milestone": "M0 全部完成：Godot 骨架、真实素材主循环、Web 导出与 Pages 上线",
   "repo": "3shisan3/driftcoil-salvage",
   "url": "https://3shisan3.github.io/driftcoil-salvage/",
   "artifact": "docs/index.html",
-  "deploy_status": "failed",
-  "next_step": "按 PLAN.md 完成 M0 的第 1 条交付物",
-  "blocked": true,
-  "blocked_reason": "开通失败 step=9；修好后续跑同一条命令加 --resume",
-  "shifts": 0,
+  "deploy_status": "ok",
+  "next_step": "进入 M1-1：打磨抛缆拖曳手感（缆绳长度/张力、拖曳队列与解缆）并完善开始→结算→重开闭环",
+  "blocked": false,
+  "blocked_reason": "",
+  "shifts": 1,
   "started_at": "2026-12-21T03:21:04+08:00",
-  "updated_at": "2026-12-21T03:22:03+08:00"
+  "updated_at": "2026-12-24T18:28:00+08:00"
 }
