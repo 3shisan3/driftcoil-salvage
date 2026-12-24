@@ -9,11 +9,11 @@
   "repo": "3shisan3/driftcoil-salvage",
   "url": "https://3shisan3.github.io/driftcoil-salvage/",
   "artifact": "docs/index.html",
-  "deploy_status": "pending",
+  "deploy_status": "ok",
   "next_step": "进入 M2-1：把 scripts/main.gd 的抛缆/拖曳/解缆逻辑抽成可测模块，并新增 scripts/test_towing.gd 覆盖缆绳长度/张力、双拖曳队列与解缆",
   "blocked": false,
   "blocked_reason": "",
   "shifts": 2,
   "started_at": "2026-12-21T03:21:04+08:00",
-  "updated_at": "2026-12-25T03:45:00+08:00"
+  "updated_at": "2026-12-25T03:50:00+08:00"
 }
