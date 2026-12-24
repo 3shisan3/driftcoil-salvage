@@ -4,16 +4,16 @@
   "lane": "C",
   "tech": "Godot 4.7.2 + GDScript (2D, Web + Windows)",
   "size": "XL",
-  "phase": "M0",
-  "milestone": "M0 全部完成：Godot 骨架、真实素材主循环、Web 导出与 Pages 上线",
+  "phase": "M1",
+  "milestone": "M1 全部完成：核心操作手感（缆绳张力拖曳/解缆/满载减速）、开始→胜利/失败→结算→重开闭环、HUD/暂停/结算 UI、真实素材美术音效、核心流程自动冒烟",
   "repo": "3shisan3/driftcoil-salvage",
   "url": "https://3shisan3.github.io/driftcoil-salvage/",
   "artifact": "docs/index.html",
-  "deploy_status": "ok",
-  "next_step": "进入 M1-1：打磨抛缆拖曳手感（缆绳长度/张力、拖曳队列与解缆）并完善开始→结算→重开闭环",
+  "deploy_status": "pending",
+  "next_step": "进入 M2-1：把 scripts/main.gd 的抛缆/拖曳/解缆逻辑抽成可测模块，并新增 scripts/test_towing.gd 覆盖缆绳长度/张力、双拖曳队列与解缆",
   "blocked": false,
   "blocked_reason": "",
-  "shifts": 1,
+  "shifts": 2,
   "started_at": "2026-12-21T03:21:04+08:00",
-  "updated_at": "2026-12-24T18:28:00+08:00"
+  "updated_at": "2026-12-25T03:45:00+08:00"
 }

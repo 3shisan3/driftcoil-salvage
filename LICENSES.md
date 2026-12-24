@@ -31,13 +31,31 @@
 | 音效 | `assets/audio/cable_launch.ogg` | Kenney Interface Sounds · `Audio/pluck_001.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
 | 音效 | `assets/audio/salvage_ok.ogg` | Kenney Interface Sounds · `Audio/confirmation_001.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
 | 音效 | `assets/audio/hull_hit.ogg` | Kenney Interface Sounds · `Audio/error_001.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| 美术 | `assets/ui/button_rectangle_depth_flat.png` | Kenney UI Pack · `PNG/Blue/Default/button_rectangle_depth_flat.png` | https://kenney.nl/assets/ui-pack | Kenney | CC0 1.0 |
+| 美术 | `assets/ui/button_rectangle_depth_gloss.png` | Kenney UI Pack · `PNG/Blue/Default/button_rectangle_depth_gloss.png` | https://kenney.nl/assets/ui-pack | Kenney | CC0 1.0 |
+| 美术 | `assets/ui/slide_horizontal_grey.png` | Kenney UI Pack · `PNG/Blue/Default/slide_horizontal_grey.png` | https://kenney.nl/assets/ui-pack | Kenney | CC0 1.0 |
+| 美术 | `assets/ui/slide_horizontal_color.png` | Kenney UI Pack · `PNG/Blue/Default/slide_horizontal_color.png` | https://kenney.nl/assets/ui-pack | Kenney | CC0 1.0 |
+| 图标 | `assets/icons/pause.png` | Kenney Game Icons · `PNG/White/2x/pause.png` | https://kenney.nl/assets/game-icons | Kenney | CC0 1.0 |
+| 图标 | `assets/icons/target.png` | Kenney Game Icons · `PNG/White/2x/target.png` | https://kenney.nl/assets/game-icons | Kenney | CC0 1.0 |
+| 图标 | `assets/icons/trophy.png` | Kenney Game Icons · `PNG/White/2x/trophy.png` | https://kenney.nl/assets/game-icons | Kenney | CC0 1.0 |
+| 图标 | `assets/icons/star.png` | Kenney Game Icons · `PNG/White/2x/star.png` | https://kenney.nl/assets/game-icons | Kenney | CC0 1.0 |
+| 音效 | `assets/audio/drop_001.ogg` | Kenney Interface Sounds · `Audio/drop_001.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| 音效 | `assets/audio/pluck_002.ogg` | Kenney Interface Sounds · `Audio/pluck_002.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| 音效 | `assets/audio/open_001.ogg` | Kenney Interface Sounds · `Audio/open_001.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| 音效 | `assets/audio/close_001.ogg` | Kenney Interface Sounds · `Audio/close_001.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| 音效 | `assets/audio/confirmation_002.ogg` | Kenney Interface Sounds · `Audio/confirmation_002.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| 音效 | `assets/audio/error_004.ogg` | Kenney Interface Sounds · `Audio/error_004.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| 音效 | `assets/audio/toggle_001.ogg` | Kenney Interface Sounds · `Audio/toggle_001.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| 音效 | `assets/audio/click_001.ogg` | Kenney Interface Sounds · `Audio/click_001.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
 | 字体 | `assets/fonts/NotoSansSC-Medium.otf` | Noto Sans SC Medium（共享库 `noto-sans-sc-medium`） | https://github.com/notofonts/noto-cjk/raw/main/Sans/SubsetOTF/SC/NotoSansSC-Medium.otf | Google / Adobe（Noto CJK Project） | SIL OFL 1.1 |
-| 许可文本 | `assets/licenses/kenney-sci-fi-rts-License.txt` | Kenney Sci-Fi RTS 原始 `License.txt` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 许可文本 | `assets/licenses/kenney-ui-pack-License.txt` | Kenney UI Pack 原始 `License.txt` | https://kenney.nl/assets/ui-pack | Kenney | CC0 1.0 |
+| 许可文本 | `assets/licenses/kenney-game-icons-License.txt` | Kenney Game Icons 原始 `license.txt` | https://kenney.nl/assets/game-icons | Kenney | CC0 1.0 |
 | 许可文本 | `assets/licenses/kenney-interface-sounds-License.txt` | Kenney Interface Sounds 原始 `License.txt` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| 许可文本 | `assets/licenses/kenney-sci-fi-rts-License.txt` | Kenney Sci-Fi RTS 原始 `License.txt` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
 
-- 音效与美术：来自共享素材库 `E:\Dev\Assets\`（`kenney-sci-fi-rts`、`kenney-interface-sounds`、`noto-sans-sc-medium`），CC0 1.0 无需署名（已保留原始 License.txt），OFL 1.1 字体随项目分发且未修改。
+- 音效与美术：来自共享素材库 `E:\Dev\Assets\`（`kenney-sci-fi-rts`、`kenney-ui-pack`、`kenney-game-icons`、`kenney-interface-sounds`、`noto-sans-sc-medium`），CC0 1.0 无需署名（已保留原始 License.txt），OFL 1.1 字体随项目分发且未修改。
 - 音乐：暂无（M1/M4 补入时逐条登记）。
-- 背景星空与缆绳线为运行时代码绘制（程序化特效），不含第三方素材。
+- 背景星空、星云、缆绳线为运行时代码绘制（程序化特效），不含第三方素材。
 
 ## 发布前检查
 
