@@ -11,20 +11,21 @@
 - 失败/胜利条件：配额达到 5 个即胜利；计时归零仍未达配额或船体耐久归零即失败；结算后可重开或返回标题。
 - 手感要点：拖船惯性加速/滑行，船头跟随速度方向；货舱挂在缆绳末端按张力牵引（松弛时缆绳下垂、绷紧时变红并显示张力百分比），拖曳越多加速越慢；货舱撞上碎星会崩断缆绳，可按 X 主动解缆。
 
-当前进度：M0 立项骨架、M1 核心玩法垂直切片已完成；M2 系统完整度推进中（已完成 M2-1 抛缆与拖曳物理模块、M2-2 碎星障碍/船体损伤与限时配额模块及联动测试，下一步 M2-3 存档与读档）。
+当前进度：M0 立项骨架、M1 核心玩法垂直切片、M2 系统完整度（M2-1 抛缆与拖曳物理、M2-2 碎星/船体/配额、M2-3 存档与读档、M2-4 设置与输入、M2-5 数据驱动配置表）已全部完成，下一步进入 M3 内容与数值。
 
 ## 操作
 
 | 输入 | 行为 |
 |---|---|
-| WASD / 方向键 | 推进拖船（带惯性，满载减速，船头跟随移动方向） |
+| WASD / 方向键 | 推进拖船（带惯性，满载减速，船头跟随移动方向；可在设置中改绑） |
 | 空格 | 向船头方向抛缆；命中货舱即挂上拖缆（链式队列最多同时拖 2 个，碎星会阻挡缆绳）；标题/结算界面开始或重开 |
 | Q / E | 拖曳时收缆 / 放缆，手动微调缆绳长度 |
 | X / Shift+X | 解开队尾缆绳 / 紧急一键全解缆 |
-| Esc | 暂停 / 继续；结算界面返回标题 |
+| F5 / F9 | 手动存档 / 快速读档（支持刷新或重进后在标题页点「继续任务」恢复真实进度） |
+| Esc | 暂停 / 继续；关闭设置；结算界面返回标题 |
 | R | 重新开始本局 |
 | Enter | 标题界面开始任务 / 结算界面再来一局 |
-| 鼠标 / 触摸 | 标题「开始任务」、右上角暂停按钮、暂停/结算面板按钮 |
+| 鼠标 / 触摸 | 标题「开始任务 / 继续任务 / 设置」、右上角暂停按钮、暂停面板手动存档/读档/设置、设置面板音量与键位改绑 |
 
 ## 构建与导出
 
@@ -32,9 +33,12 @@
 # 本地 headless 自检（退出码 0、无脚本错误）
 "D:\Dev\Godot\godot.cmd" --headless --path . --quit-after 300
 
-# M2-1 / M2-2 单元与联动测试（全通过退出码 0）
+# M2 全部单元与联动测试（共 5 套、120 项断言，全通过退出码 0）
 "D:\Dev\Godot\godot.cmd" --headless --path . -s res://scripts/test_towing.gd
 "D:\Dev\Godot\godot.cmd" --headless --path . -s res://scripts/test_hazards_quota.gd
+"D:\Dev\Godot\godot.cmd" --headless --path . -s res://scripts/test_save_manager.gd
+"D:\Dev\Godot\godot.cmd" --headless --path . -s res://scripts/test_settings_manager.gd
+"D:\Dev\Godot\godot.cmd" --headless --path . -s res://scripts/test_config_loader.gd
 
 # 首次导入资产（新增/替换素材后执行）
 "D:\Dev\Godot\godot.cmd" --headless --path . --import
@@ -46,18 +50,21 @@
 scripts\build_web.cmd
 ```
 
-- 导出配置：`export_presets.cfg` 的 `Web` preset（`variant/thread_support=false`、`progressive_web_app/ensure_cross_origin_isolation_headers=false`、`html/export_icon=true`、`export_path=docs/index.html`）；渲染器 `gl_compatibility`；`docs/.gdignore` 防止二次导入回扫产物。
+- 导出配置：`export_presets.cfg` 的 `Web` preset（`variant/thread_support=false`、`progressive_web_app/ensure_cross_origin_isolation_headers=false`、`html/export_icon=true`、`include_filter="data/*.json"`、`export_path=docs/index.html`）；渲染器 `gl_compatibility`；`docs/.gdignore` 防止二次导入回扫产物。
 - 本地冒烟（自动挑空闲端口起 `http.server` + Playwright 无头 Chromium，校验 0 console error / 0 pageerror / 0 failed request 并截图）：
 
 ```bash
 # 基础冒烟（加载页面 + 截图）
 python tools\smoke_check.py --docs docs --screenshot "E:\Dev\Games\ops\evidence\driftcoil-salvage-YYYYMMDD.png"
 
-# M1-5 核心流程冒烟：标题→开始→抛缆/拖曳/解缆→通关→重开→暂停冻结/恢复；超时失败→重开→鼠标暂停/继续
+# 核心流程冒烟：标题→开始→抛缆/拖曳/解缆→通关→重开→暂停冻结/恢复；超时失败→重开→鼠标暂停/继续
 python tools\smoke_flow.py --docs docs --date YYYYMMDD
+
+# M2 持久化与 60s 稳态验收：数据配置加载、手动/自动存档 IndexedDB 刷新恢复、设置音量/改绑刷新生效、60s 稳态运行
+python tools\smoke_m2_persistence.py --docs docs --date YYYYMMDD
 ```
 
-- 测试钩子（仅测试用，不影响正常游玩）：URL 查询参数 `?autoplay=1`（内置自动试玩）、`?start=1`（跳过标题）、`?round_time=8`（改本局时长）；命令行用户参数 `-- --autoplay --start --auto-quit --sim-log --round-time=8`（headless 自检，`DRIFTCOIL_RESULT` 输出结果）。Web 端会把状态写入 `window.__driftcoil` 供冒烟脚本断言。
+- 测试钩子（仅测试用，不影响正常游玩）：URL 查询参数 `?autoplay=1`（内置自动试玩）、`?start=1`（跳过标题）、`?round_time=8`（改本局时长）、`?config=<path>`（指定配置表）；命令行用户参数 `-- --autoplay --start --auto-quit --sim-log --round-time=8 --config=<path>`（headless 自检，`DRIFTCOIL_RESULT` 输出结果）。Web 端会把状态写入 `window.__driftcoil` 供冒烟脚本断言。
 
 - 引擎：Godot 4.7.2（工具链见 `E:\Dev\Games\ops\toolchain.json`，导出模板 `%APPDATA%\Godot\export_templates\4.7.2.stable`）
 - 线上：https://3shisan3.github.io/driftcoil-salvage/
@@ -68,14 +75,16 @@ python tools\smoke_flow.py --docs docs --date YYYYMMDD
 | 路径 | 说明 |
 |---|---|
 | `project.godot` / `main.tscn` | 项目配置与主场景 |
-| `scripts/main.gd` | 主循环与 UI 集成：状态机、拖船惯性、HUD/暂停/结算、渲染与自动试玩 |
+| `data/game_config.json` | M2-5 数据驱动配置表（配额/时长/拖船物理/缆绳/碎星分级/货舱类型/自动存档参数，改表即生效） |
+| `scripts/main.gd` | 主循环与 UI 集成：状态机、拖船惯性、HUD/暂停/结算/设置面板、存档续玩、渲染与自动试玩 |
 | `scripts/towing.gd` | M2-1 主系统 A：抛缆射出/阻挡、链式双拖曳队列、缆长收放、张力与过载崩断、牵引光束与解缆 |
 | `scripts/hazards_quota.gd` | M2-2 主系统 B：三级碎星障碍与弹性碰撞、船体损伤/无敌冷却、限时配额、连交加分与系统 A 联动 |
-| `scripts/test_towing.gd` | M2-1 抛缆与拖曳物理单元测试（32 项断言） |
-| `scripts/test_hazards_quota.gd` | M2-2 碎星/船体/配额及系统 A/B 联动测试（26 项断言） |
+| `scripts/save_manager.gd` | M2-3 存档与读档：手动/自动存档、`user://`（含 Web IndexedDB）持久化、版本与 SHA-256 校验和 |
+| `scripts/settings_manager.gd` | M2-4 设置与输入：主音量/音效/静音（AudioServer）与键位改绑/冲突互换（InputMap）持久化 |
+| `scripts/config_loader.gd` | M2-5 数据驱动配置加载器：读取 `data/game_config.json` 与覆盖表，校验钳位并下发给各子系统 |
+| `scripts/test_*.gd` | 5 套 GDScript 单元测试（`test_towing` 32 / `test_hazards_quota` 26 / `test_save_manager` 21 / `test_settings_manager` 22 / `test_config_loader` 19，共 120 项断言） |
 | `scripts/build_web.cmd` | 一键导入 + Web 导出到 `docs/` |
-| `tools/smoke_check.py` | 本地 HTTP + Playwright 基础冒烟脚本 |
-| `tools/smoke_flow.py` | 核心流程冒烟：开始→通关/失败→重开→暂停恢复，0 报错并截图 |
+| `tools/smoke_check.py` / `tools/smoke_flow.py` / `tools/smoke_m2_persistence.py` | Playwright 冒烟、核心流程、M2 刷新持久化与 60s 稳态脚本 |
 | `assets/sprites/` `assets/ui/` `assets/icons/` `assets/audio/` `assets/fonts/` | 真实素材（Kenney Sci-Fi RTS / UI Pack / Game Icons / Interface Sounds，CC0；Noto Sans SC OFL） |
 | `docs/` | Web 导出产物（GitHub Pages 源） |
 | `PLAN.md` / `status.json` / `LICENSES.md` | 里程碑计划、进度状态、许可清单 |

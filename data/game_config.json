@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "round": {
+    "quota_goal": 5,
+    "default_round_time": 90.0,
+    "pod_count": 5,
+    "rock_count": 7,
+    "pod_radius": 26.0,
+    "station_pos": [1088.0, 152.0],
+    "station_deliver_radius": 70.0,
+    "station_rock_keepout": 112.0,
+    "station_tractor_extra_radius": 58.0,
+    "station_tractor_strength": 300.0
+  },
+  "tug": {
+    "accel": 1250.0,
+    "drag": 2.6,
+    "max_speed": 340.0,
+    "radius": 24.0,
+    "spawn_pos": [240.0, 480.0]
+  },
+  "towing": {
+    "max_tow": 2,
+    "cable_speed": 1150.0,
+    "cable_max_len": 420.0,
+    "cable_hit_radius": 36.0,
+    "cable_start_offset": 32.0,
+    "rope_min": 76.0,
+    "rope_max": 190.0,
+    "rope_reel_speed": 320.0,
+    "rope_adjust_speed": 180.0,
+    "secondary_rope_scale": 0.72,
+    "load_accel_factor": 0.16,
+    "load_speed_factor": 0.07,
+    "overload_tension_threshold": 0.92,
+    "overload_rel_speed_threshold": 155.0,
+    "overload_snap_time": 2.6
+  },
+  "hazards": {
+    "hull_max": 100.0,
+    "invuln_duration": 1.1,
+    "urgent_threshold": 15.0,
+    "base_delivery_score": 100,
+    "streak_bonus_score": 25,
+    "streak_window": 6.0,
+    "rock_tiers": {
+      "small": {
+        "weight": 0.30,
+        "scale_min": 0.40,
+        "scale_max": 0.49,
+        "speed_min": 28.0,
+        "speed_max": 46.0,
+        "damage": 12.0,
+        "mass": 0.7
+      },
+      "medium": {
+        "weight": 0.48,
+        "scale_min": 0.50,
+        "scale_max": 0.61,
+        "speed_min": 18.0,
+        "speed_max": 34.0,
+        "damage": 20.0,
+        "mass": 1.0
+      },
+      "large": {
+        "weight": 0.22,
+        "scale_min": 0.62,
+        "scale_max": 0.74,
+        "speed_min": 10.0,
+        "speed_max": 22.0,
+        "damage": 28.0,
+        "mass": 1.6
+      }
+    }
+  },
+  "pod_types": [
+    {
+      "id": "standard",
+      "label": "标准货舱",
+      "weight": 0.6,
+      "sprite_indices": [0, 1],
+      "mass": 1.0,
+      "score_mult": 1.0,
+      "radius": 26.0,
+      "speed_min": 18.0,
+      "speed_max": 46.0
+    },
+    {
+      "id": "crate",
+      "label": "补给箱",
+      "weight": 0.4,
+      "sprite_indices": [2, 3],
+      "mass": 0.9,
+      "score_mult": 1.0,
+      "radius": 25.0,
+      "speed_min": 22.0,
+      "speed_max": 48.0
+    }
+  ],
+  "autosave": {
+    "interval_sec": 15.0,
+    "on_delivery": true,
+    "on_pause": true
+  }
+}

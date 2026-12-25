@@ -46,6 +46,8 @@ const ROCK_TIERS := {
 	},
 }
 
+var rock_tiers: Dictionary = ROCK_TIERS.duplicate(true)
+
 var quota_goal: int = DEFAULT_QUOTA_GOAL
 var round_length: float = DEFAULT_ROUND_TIME
 var hull_max: float = DEFAULT_HULL_MAX
@@ -89,17 +91,32 @@ func reset(new_round_length: float = -1.0, new_quota_goal: int = -1) -> void:
 	snaps_by_rock = 0
 
 
+func set_rock_tiers(tiers: Dictionary) -> void:
+	if tiers.is_empty():
+		return
+	rock_tiers = tiers.duplicate(true)
+
+
 func make_rock_spec(rng: RandomNumberGenerator, tier: String = "") -> Dictionary:
 	var chosen := tier
-	if chosen == "" or not ROCK_TIERS.has(chosen):
-		var roll := rng.randf()
-		if roll < 0.30:
-			chosen = "small"
-		elif roll < 0.78:
-			chosen = "medium"
-		else:
-			chosen = "large"
-	var cfg: Dictionary = ROCK_TIERS[chosen]
+	if chosen == "" or not rock_tiers.has(chosen):
+		var names: Array = rock_tiers.keys()
+		names.sort()
+		var total_w := 0.0
+		var default_weights := {"small": 0.30, "medium": 0.48, "large": 0.22}
+		for n in names:
+			var tcfg: Dictionary = rock_tiers[n]
+			total_w += maxf(0.01, float(tcfg.get("weight", default_weights.get(n, 0.33))))
+		var roll := rng.randf() * total_w
+		var accum := 0.0
+		chosen = str(names[0])
+		for n in names:
+			var tcfg: Dictionary = rock_tiers[n]
+			accum += maxf(0.01, float(tcfg.get("weight", default_weights.get(n, 0.33))))
+			if roll <= accum:
+				chosen = str(n)
+				break
+	var cfg: Dictionary = rock_tiers[chosen]
 	var scale_factor := rng.randf_range(float(cfg.scale_min), float(cfg.scale_max))
 	var speed := rng.randf_range(float(cfg.speed_min), float(cfg.speed_max))
 	return {
@@ -345,7 +362,8 @@ func process_deliveries(
 					deliveries_streak = 1
 				last_delivery_elapsed = elapsed
 				var bonus := (deliveries_streak - 1) * streak_bonus_score
-				var points := base_delivery_score + bonus
+				var score_mult: float = clampf(float(pod.get("score_mult", 1.0)), 0.25, 5.0)
+				var points := int(roundf(float(base_delivery_score) * score_mult)) + bonus
 				quota += 1
 				score += points
 				delivered.append({
