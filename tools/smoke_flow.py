@@ -180,12 +180,28 @@ def main() -> int:
                 check(saw_cable, "B: 按空格后没有观察到抛缆")
                 check(hit_cable, "B: 抛缆后没有挂上货舱")
 
-                # X 解缆：挂缆数应归零
+                # X 解缆：先测试 Q/E 收放缆，再按 X 解缆使挂缆数归零
                 if hit_cable:
+                    s_before_reel = state_of(page2)
+                    r0 = s_before_reel.get("rope_len", 0.0)
+                    page2.keyboard.down("e")
+                    page2.wait_for_timeout(450)
+                    page2.keyboard.up("e")
+                    page2.wait_for_timeout(250)
+                    r_ext = state_of(page2).get("rope_len", 0.0)
+                    page2.keyboard.down("q")
+                    page2.wait_for_timeout(450)
+                    page2.keyboard.up("q")
+                    page2.wait_for_timeout(250)
+                    r_in = state_of(page2).get("rope_len", 0.0)
+                    log_line(lines, "B: E/Q reel rope_len %.1f -> %.1f -> %.1f" % (r0, r_ext, r_in))
+                    check(r_ext >= r0 and r_in < r_ext - 5.0, "B: Q/E 收放缆未生效 (%.1f -> %.1f -> %.1f)" % (r0, r_ext, r_in))
+
                     page2.keyboard.press("x")
                     s = wait_state(page2, "s.towed === 0", 2000)
-                    log_line(lines, "B: X detach -> towed=%d" % s["towed"])
+                    log_line(lines, "B: X detach -> towed=%d hull_state=%s" % (s["towed"], s.get("hull_state", "")))
                     check(s["towed"] == 0, "B: 按 X 后没有解缆")
+                    check(s.get("hull_state") in ("nominal", "damaged", "critical", "destroyed"), "B: 缺少 hull_state 状态")
 
                 # 按住 D 约 0.7 秒，拖船应向右移动
                 s_before = state_of(page2)

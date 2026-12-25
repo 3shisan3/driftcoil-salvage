@@ -1,7 +1,10 @@
 extends Node2D
 
-# 碎星牵引站 · 核心玩法垂直切片（M1）
+# 碎星牵引站 · M2 主循环（接入系统 A 抛缆拖曳物理 + 系统 B 碎星/船体/配额）
 # 状态机：title（标题）→ playing（对局，可暂停）→ won / lost（结算）→ 重开 / 返回标题
+
+const TowingScript = preload("res://scripts/towing.gd")
+const HazardQuotaScript = preload("res://scripts/hazards_quota.gd")
 
 const VIEW_SIZE := Vector2(1280.0, 720.0)
 const PLAY_RECT := Rect2(24.0, 78.0, 1232.0, 606.0)
@@ -13,26 +16,12 @@ const TUG_ACCEL := 1250.0
 const TUG_DRAG := 2.6
 const TUG_MAX_SPEED := 340.0
 const TUG_RADIUS := 24.0
-const LOAD_ACCEL_FACTOR := 0.16
-const LOAD_SPEED_FACTOR := 0.07
-
-const CABLE_SPEED := 1150.0
-const CABLE_MAX_LEN := 420.0
-const CABLE_HIT_RADIUS := 36.0
-const CABLE_START_OFFSET := 32.0
-
-const ROPE_MIN := 84.0
-const ROPE_MAX := 230.0
-const ROPE_REEL_SPEED := 320.0
-const ROPE_MIN_DIST := 46.0
-const SLACK_PER_TENSION := 2.6
 
 const STATION_POS := Vector2(1088.0, 152.0)
 const STATION_DELIVER_RADIUS := 70.0
+const STATION_ROCK_KEEPOUT := 112.0
 const POD_COUNT := 5
 const ROCK_COUNT := 7
-const HULL_MAX := 100.0
-const ROCK_DAMAGE := 20.0
 const POD_RADIUS := 26.0
 
 const TEX_TUG := preload("res://assets/sprites/tug.png")
@@ -73,17 +62,15 @@ const SFX_DETACH := preload("res://assets/audio/toggle_001.ogg")
 const SFX_CLICK := preload("res://assets/audio/click_001.ogg")
 const SFX_MISS := preload("res://assets/audio/drop_001.ogg")
 
+var towing: TowingScript = TowingScript.new()
+var hazards: HazardQuotaScript = HazardQuotaScript.new()
+
 var rng := RandomNumberGenerator.new()
 var state := "title"
 var paused := false
-var elapsed := 0.0
+var bg_elapsed := 0.0
 var round_length := DEFAULT_ROUND_TIME
-var time_left := DEFAULT_ROUND_TIME
-var hull := HULL_MAX
-var quota := 0
-var score := 0
 var round_num := 0
-var hit_cooldown := 0.0
 var shake := 0.0
 var message := ""
 var message_timer := 0.0
@@ -102,17 +89,11 @@ var station_sprite: Sprite2D
 var station_label: Label
 var pods: Array = []
 var rocks: Array = []
-var towed: Array = []
 
 var tug_pos := Vector2.ZERO
 var tug_vel := Vector2.ZERO
 var tug_angle := 0.0
 var ai_move := Vector2.ZERO
-
-var cable_active := false
-var cable_pos := Vector2.ZERO
-var cable_dir := Vector2.RIGHT
-var cable_len := 0.0
 
 var hud_layer: CanvasLayer
 var overlay_layer: CanvasLayer
@@ -140,6 +121,10 @@ var sfx := {}
 
 func _ready() -> void:
 	rng.seed = 20261224
+	towing.max_tow = MAX_TOW
+	towing.pod_radius = POD_RADIUS
+	hazards.quota_goal = QUOTA_GOAL
+	hazards.round_length = round_length
 	_build_stars()
 	_build_world()
 	_build_hud()
@@ -330,7 +315,7 @@ func _build_hud() -> void:
 	hud_layer.add_child(pause_button)
 	_make_icon(hud_layer, ICON_PAUSE, Vector2(1214.0, 21.0), Vector2(24.0, 24.0), Color(0.92, 0.96, 1.0))
 
-	hint_label = _make_label(hud_layer, "WASD/方向键 驾驶拖船 · 空格 抛缆 · X 解缆 · 拖回右上角牵引站 · Esc 暂停 · R 重开", Vector2(24.0, 691.0), 16, Color(0.62, 0.72, 0.86))
+	hint_label = _make_label(hud_layer, "WASD/方向键 驾驶 · 空格 抛缆 · Q/E 收放缆 · X 解缆(Shift+X 全解) · 拖回右上角牵引站 · Esc 暂停 · R 重开", Vector2(24.0, 691.0), 16, Color(0.62, 0.72, 0.86))
 	hint_label.add_theme_constant_override("outline_size", 3)
 
 	msg_label = _make_label(hud_layer, "", Vector2(0.0, 628.0), 26, Color(1.0, 0.9, 0.6))
@@ -387,9 +372,9 @@ func _build_overlays() -> void:
 	var tagline := _make_label(title_card, "90 秒内抛缆回收 5 个漂流货舱，拖回右上角牵引站", Vector2(0.0, 162.0), 22, Color(0.88, 0.94, 1.0))
 	tagline.size = Vector2(700.0, 32.0)
 	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var controls_text := "WASD / 方向键　驾驶拖船（带惯性）\n空格　向船头方向抛缆，命中货舱即挂缆（最多 2 个）\nX　解开最近挂上的缆绳 · 缆绳过载或缠礁时先解缆\nEsc 暂停 · R 重开 · 碎星撞击会损失船体"
-	var controls := _make_label(title_card, controls_text, Vector2(76.0, 212.0), 18, Color(0.72, 0.82, 0.96))
-	controls.size = Vector2(548.0, 130.0)
+	var controls_text := "WASD / 方向键　驾驶拖船（带惯性，满载减速）\n空格　向船头方向抛缆，串联挂缆最多 2 个 · Q / E 收放缆\nX　解开队尾缆绳（Shift+X 紧急全解）· 双舱连交额外加分\nEsc 暂停 · R 重开 · 碎星分轻中重三级，高速撞击伤船更重"
+	var controls := _make_label(title_card, controls_text, Vector2(64.0, 212.0), 18, Color(0.72, 0.82, 0.96))
+	controls.size = Vector2(572.0, 130.0)
 	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	controls.add_theme_constant_override("line_spacing", 8)
 	_make_button(title_card, "开 始 任 务", Rect2(210.0, 372.0, 280.0, 64.0), _on_start_pressed, Color(0.26, 0.55, 0.88), 28)
@@ -437,10 +422,10 @@ func _build_overlays() -> void:
 	result_line.size = Vector2(420.0, 2.0)
 	result_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	result_card.add_child(result_line)
-	result_stats = _make_label(result_card, "", Vector2(0.0, 214.0), 23, Color(0.9, 0.94, 1.0))
-	result_stats.size = Vector2(660.0, 130.0)
+	result_stats = _make_label(result_card, "", Vector2(0.0, 214.0), 22, Color(0.9, 0.94, 1.0))
+	result_stats.size = Vector2(660.0, 134.0)
 	result_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_stats.add_theme_constant_override("line_spacing", 8)
+	result_stats.add_theme_constant_override("line_spacing", 7)
 	_make_button(result_card, "再来一局", Rect2(80.0, 366.0, 240.0, 60.0), _on_restart_pressed, Color(0.24, 0.58, 0.8), 25)
 	_make_button(result_card, "返回标题", Rect2(344.0, 368.0, 236.0, 56.0), _on_title_pressed, Color(0.32, 0.36, 0.45), 22)
 	var result_hint := _make_label(result_card, "按 R / Enter 快速重开", Vector2(0.0, 444.0), 16, Color(0.58, 0.7, 0.86))
@@ -471,6 +456,8 @@ func _build_audio() -> void:
 
 
 func _play_sfx(key: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	if sfx.has(key):
 		var p: AudioStreamPlayer = sfx[key]
 		p.play()
@@ -517,15 +504,21 @@ func _publish_state() -> void:
 	var payload := {
 		"state": state,
 		"paused": paused,
-		"quota": quota,
-		"quota_goal": QUOTA_GOAL,
-		"score": score,
-		"hull": hull,
-		"time_left": time_left,
-		"round_length": round_length,
-		"towed": towed.size(),
-		"tension": _max_tension(),
-		"cable_active": cable_active,
+		"quota": hazards.quota,
+		"quota_goal": hazards.quota_goal,
+		"score": hazards.score,
+		"hull": hazards.hull,
+		"hull_state": hazards.get_hull_state(),
+		"time_left": hazards.time_left,
+		"round_length": hazards.round_length,
+		"towed": towing.towed.size(),
+		"tension": towing.max_tension(),
+		"overload": towing.max_overload_ratio(),
+		"rope_len": towing.average_rope_length(),
+		"cable_active": towing.cable_active,
+		"hits_taken": hazards.hits_taken,
+		"snaps_by_rock": hazards.snaps_by_rock,
+		"streak": hazards.deliveries_streak,
 		"tug_x": tug_pos.x,
 		"tug_y": tug_pos.y,
 		"round": round_num,
@@ -569,34 +562,32 @@ func start_game() -> void:
 
 func _setup_round() -> void:
 	rng.seed = 20261224
-	elapsed = 0.0
-	time_left = round_length
-	hull = HULL_MAX
-	quota = 0
-	score = 0
-	hit_cooldown = 0.0
+	for pod in pods:
+		if pod.has("node") and is_instance_valid(pod.node):
+			pod.node.queue_free()
+	for rock in rocks:
+		if rock.has("node") and is_instance_valid(rock.node):
+			rock.node.queue_free()
+	for pod in towing.towed:
+		if pod.has("node") and is_instance_valid(pod.node):
+			pod.node.queue_free()
+	pods.clear()
+	rocks.clear()
+
+	towing.reset()
+	hazards.reset(round_length, QUOTA_GOAL)
+
 	shake = 0.0
 	message = ""
 	message_timer = 0.0
-	cable_active = false
-	cable_len = 0.0
 	ai_move = Vector2.ZERO
 	tug_pos = Vector2(240.0, 480.0)
 	tug_vel = Vector2.ZERO
 	tug_angle = 0.0
 	tug_sprite.position = tug_pos
 	tug_sprite.rotation = tug_angle
+	tug_sprite.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	world.position = Vector2.ZERO
-
-	for pod in pods:
-		pod.node.queue_free()
-	for rock in rocks:
-		rock.node.queue_free()
-	for pod in towed:
-		pod.node.queue_free()
-	pods.clear()
-	rocks.clear()
-	towed.clear()
 
 	for i in range(POD_COUNT):
 		_spawn_pod()
@@ -623,29 +614,37 @@ func _spawn_pod() -> void:
 		"spin": rng.randf_range(-0.45, 0.45),
 		"rot": rot,
 		"radius": POD_RADIUS,
+		"mass": 1.0,
 	})
 
 
 func _spawn_rock() -> void:
-	var pos := _random_field_pos(100.0, 190.0)
+	var pos := _random_field_pos(140.0, 190.0)
 	var angle := rng.randf_range(0.0, TAU)
-	var speed := rng.randf_range(14.0, 38.0)
+	var spec: Dictionary = hazards.make_rock_spec(rng)
 	var sprite := Sprite2D.new()
 	var tex: Texture2D = TEX_ROCKS[rng.randi_range(0, TEX_ROCKS.size() - 1)]
 	sprite.texture = tex
 	sprite.position = pos
-	var scale_factor := rng.randf_range(0.42, 0.72)
+	var scale_factor: float = float(spec.scale)
 	sprite.scale = Vector2(scale_factor, scale_factor)
+	if spec.tier == "large":
+		sprite.modulate = Color(1.0, 0.86, 0.80, 1.0)
+	elif spec.tier == "small":
+		sprite.modulate = Color(0.86, 0.94, 1.0, 1.0)
 	var rot := rng.randf_range(-PI, PI)
 	sprite.rotation = rot
 	world.add_child(sprite)
 	rocks.append({
 		"node": sprite,
 		"pos": pos,
-		"vel": Vector2.RIGHT.rotated(angle) * speed,
-		"spin": rng.randf_range(-0.3, 0.3),
+		"vel": Vector2.RIGHT.rotated(angle) * float(spec.speed),
+		"spin": float(spec.spin),
 		"rot": rot,
-		"radius": 64.0 * scale_factor * 0.78,
+		"radius": float(spec.radius),
+		"damage": float(spec.damage),
+		"mass": float(spec.mass),
+		"tier": str(spec.tier),
 	})
 
 
@@ -712,7 +711,8 @@ func _toggle_pause() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
-	var key := (event as InputEventKey).keycode
+	var key_event := event as InputEventKey
+	var key := key_event.keycode
 	if key == KEY_ESCAPE:
 		if state == "playing":
 			_toggle_pause()
@@ -735,51 +735,78 @@ func _unhandled_input(event: InputEvent) -> void:
 			_launch_cable()
 	elif key == KEY_X:
 		if state == "playing" and not paused:
-			_detach_last()
+			if key_event.shift_pressed:
+				_detach_all()
+			else:
+				_detach_last()
 
 
 # ---------------------------------------------------------------- 主循环
 
 func _process(delta: float) -> void:
 	if state == "title":
-		elapsed += delta
-		_update_pods(delta)
-		_update_rocks(delta)
+		bg_elapsed += delta
+		hazards.step_drifters(pods, delta, PLAY_RECT, POD_RADIUS)
+		hazards.step_drifters(rocks, delta, PLAY_RECT, 28.0)
+		hazards.deflect_rocks_from_station(rocks, STATION_POS, STATION_ROCK_KEEPOUT, delta)
+		hazards.resolve_rock_rock_collisions(rocks)
+		_sync_sprites(pods)
+		_sync_sprites(rocks)
 		queue_redraw()
 		return
 
 	if state == "playing" and not paused:
-		elapsed += delta
-		time_left -= delta
-		hit_cooldown = max(0.0, hit_cooldown - delta)
-		shake = max(0.0, shake - 34.0 * delta)
-		message_timer = max(0.0, message_timer - delta)
+		bg_elapsed += delta
+		var timer_ev: Dictionary = hazards.step_timer(delta)
+		if timer_ev.urgent_just_entered:
+			message = "警告：剩余不足 15 秒！"
+			message_timer = 1.6
+			_play_sfx("miss")
+
+		shake = maxf(0.0, shake - 34.0 * delta)
+		message_timer = maxf(0.0, message_timer - delta)
 		if message_timer <= 0.0:
 			message = ""
 		if shake > 0.5:
 			world.position = Vector2(rng.randf_range(-shake, shake), rng.randf_range(-shake, shake))
 		else:
 			world.position = Vector2.ZERO
+
 		if autoplay:
-			_autoplay_control()
+			_autoplay_control(delta)
+		else:
+			_handle_rope_adjust_input(delta)
+
 		_update_tug(delta)
 		if state == "playing":
 			_update_cable(delta)
 			_update_towed(delta)
-			_update_pods(delta)
-			_update_rocks(delta)
+			_update_drifters(delta)
 			_check_delivery()
-		if state == "playing" and time_left <= 0.0:
-			time_left = 0.0
-			_finish_round(false, "时间耗尽，未达配额")
+
+		if state == "playing":
+			var outcome: Dictionary = hazards.evaluate_outcome()
+			if outcome.finished:
+				_finish_round(outcome.won, str(outcome.reason))
+
 		_update_hud()
 		publish_accum += delta
 		if publish_accum >= 0.2:
 			publish_accum = 0.0
 			_publish_state()
-	elif paused:
-		pass
 	queue_redraw()
+
+
+func _handle_rope_adjust_input(delta: float) -> void:
+	if towing.towed.is_empty():
+		return
+	var adjust := 0.0
+	if Input.is_key_pressed(KEY_Q):
+		adjust -= towing.rope_adjust_speed * delta
+	if Input.is_key_pressed(KEY_E):
+		adjust += towing.rope_adjust_speed * delta
+	if not is_zero_approx(adjust):
+		towing.adjust_rope_length(adjust)
 
 
 func _update_tug(delta: float) -> void:
@@ -796,11 +823,10 @@ func _update_tug(delta: float) -> void:
 		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 			input_dir.y += 1.0
 
-	var load_n := float(towed.size())
 	if input_dir.length_squared() > 0.0:
-		tug_vel += input_dir.normalized() * TUG_ACCEL / (1.0 + LOAD_ACCEL_FACTOR * load_n) * delta
+		tug_vel += input_dir.normalized() * TUG_ACCEL * towing.get_accel_multiplier() * delta
 	tug_vel *= exp(-TUG_DRAG * delta)
-	var max_speed := TUG_MAX_SPEED * (1.0 - LOAD_SPEED_FACTOR * load_n)
+	var max_speed := TUG_MAX_SPEED * towing.get_max_speed_multiplier()
 	if tug_vel.length() > max_speed:
 		tug_vel = tug_vel.normalized() * max_speed
 	tug_pos += tug_vel * delta
@@ -811,243 +837,175 @@ func _update_tug(delta: float) -> void:
 	var max_y := PLAY_RECT.end.y - TUG_RADIUS
 	if tug_pos.x < min_x:
 		tug_pos.x = min_x
-		tug_vel.x = abs(tug_vel.x) * 0.35
+		tug_vel.x = absf(tug_vel.x) * 0.35
 	elif tug_pos.x > max_x:
 		tug_pos.x = max_x
-		tug_vel.x = -abs(tug_vel.x) * 0.35
+		tug_vel.x = -absf(tug_vel.x) * 0.35
 	if tug_pos.y < min_y:
 		tug_pos.y = min_y
-		tug_vel.y = abs(tug_vel.y) * 0.35
+		tug_vel.y = absf(tug_vel.y) * 0.35
 	elif tug_pos.y > max_y:
 		tug_pos.y = max_y
-		tug_vel.y = -abs(tug_vel.y) * 0.35
+		tug_vel.y = -absf(tug_vel.y) * 0.35
 
 	if tug_vel.length() > 24.0:
-		tug_angle = lerp_angle(tug_angle, tug_vel.angle(), clamp(9.0 * delta, 0.0, 1.0))
-	else:
+		tug_angle = lerp_angle(tug_angle, tug_vel.angle(), clampf(9.0 * delta, 0.0, 1.0))
+	elif input_dir.length_squared() > 0.0:
 		# 静止时仍缓慢朝向输入方向，便于原地瞄准
-		if input_dir.length_squared() > 0.0:
-			tug_angle = lerp_angle(tug_angle, input_dir.angle(), clamp(7.0 * delta, 0.0, 1.0))
+		tug_angle = lerp_angle(tug_angle, input_dir.angle(), clampf(7.0 * delta, 0.0, 1.0))
+
 	tug_sprite.position = tug_pos
 	tug_sprite.rotation = tug_angle
+	if hazards.hit_cooldown > 0.0:
+		var blink := 0.55 + 0.45 * sin(bg_elapsed * 28.0)
+		tug_sprite.modulate = Color(1.0, 0.45 + 0.55 * blink, 0.45 + 0.55 * blink, 1.0)
+	else:
+		tug_sprite.modulate = Color(1.0, 1.0, 1.0, 1.0)
 
-	if hit_cooldown <= 0.0:
-		for rock in rocks:
-			if tug_pos.distance_to(rock.pos) < rock.radius + TUG_RADIUS:
-				hull = max(0.0, hull - ROCK_DAMAGE)
-				hit_cooldown = 1.1
-				shake = 12.0
-				_play_sfx("hit")
-				var push: Vector2 = (tug_pos - rock.pos).normalized()
-				tug_vel += push * 240.0
-				rock.vel -= push * 60.0
-				if sim_log: print("[%.1f] HIT rock hull=%.0f" % [elapsed, hull])
-				message = "船体受损 -%d" % int(ROCK_DAMAGE)
-				message_timer = 1.4
-				if hull <= 0.0:
-					_finish_round(false, "船体破损归零")
-				break
+	var hit_res: Dictionary = hazards.resolve_tug_rock_collision(tug_pos, tug_vel, TUG_RADIUS, rocks)
+	if hit_res.get("hit", false):
+		tug_vel = hit_res.new_tug_vel
+		shake = maxf(shake, float(hit_res.shake))
+		_play_sfx("hit")
+		var dmg := int(roundf(float(hit_res.damage)))
+		if sim_log:
+			print("[%.1f] HIT rock tier=%s dmg=%d hull=%.0f" % [hazards.elapsed, str(hit_res.tier), dmg, hazards.hull])
+		message = "船体受损 -%d" % dmg
+		message_timer = 1.4
+		if hit_res.destroyed:
+			_finish_round(false, "船体破损归零")
 
 
 func _launch_cable() -> void:
 	if state != "playing" or paused:
 		return
-	if cable_active:
+	var res: Dictionary = towing.launch_cable(tug_pos, tug_angle)
+	if not res.ok:
+		if res.reason == "full":
+			message = "拖缆已满载（%d/%d），按 X 解缆" % [towing.towed.size(), towing.max_tow]
+			message_timer = 1.1
+			_play_sfx("miss")
 		return
-	if towed.size() >= MAX_TOW:
-		message = "拖缆已满载（%d/%d），按 X 解缆" % [towed.size(), MAX_TOW]
-		message_timer = 1.1
-		_play_sfx("miss")
-		return
-	cable_active = true
-	cable_dir = Vector2.RIGHT.rotated(tug_angle)
-	cable_pos = tug_pos + cable_dir * CABLE_START_OFFSET
-	cable_len = 0.0
 	_play_sfx("cable")
 
 
 func _update_cable(delta: float) -> void:
-	if not cable_active:
-		return
-	var step := CABLE_SPEED * delta
-	var prev := cable_pos
-	var next := cable_pos + cable_dir * step
-	cable_len += step
-	for i in range(pods.size()):
-		var pod: Dictionary = pods[i]
-		var closest: Vector2 = Geometry2D.get_closest_point_to_segment(pod.pos, prev, next)
-		if closest.distance_to(pod.pos) <= CABLE_HIT_RADIUS:
-			cable_active = false
-			cable_pos = next
-			pods.remove_at(i)
-			var dist_to_tug: float = tug_pos.distance_to(pod.pos)
-			pod["rope_len"] = clamp(dist_to_tug, ROPE_MIN, ROPE_MAX)
-			pod["tension"] = 0.0
-			pod["spin"] = 0.0
-			pod["vel"] = pod.vel * 0.3 + tug_vel * 0.35
-			towed.append(pod)
+	var ev: Dictionary = towing.step_cable(delta, tug_pos, tug_vel, pods, rocks, true)
+	match ev.event:
+		"hit":
 			_play_sfx("attach")
-			if sim_log: print("[%.1f] attach pod -> tow=%d quota=%d" % [elapsed, towed.size(), quota])
-			message = "缆绳命中货舱！拖曳 %d/%d" % [towed.size(), MAX_TOW]
+			if sim_log:
+				print("[%.1f] attach pod -> tow=%d quota=%d" % [hazards.elapsed, towing.towed.size(), hazards.quota])
+			message = "缆绳命中货舱！拖曳 %d/%d" % [towing.towed.size(), towing.max_tow]
 			message_timer = 1.2
-			return
-	cable_pos = next
-	if cable_len >= CABLE_MAX_LEN:
-		cable_active = false
-		_play_sfx("miss")
-		if sim_log: print("[%.1f] cable MISS" % elapsed)
-		message = "缆绳空放"
-		message_timer = 0.9
+		"blocked":
+			_play_sfx("miss")
+			if sim_log:
+				print("[%.1f] cable BLOCKED by rock" % hazards.elapsed)
+			message = "缆绳被碎星弹开"
+			message_timer = 1.0
+		"miss":
+			_play_sfx("miss")
+			if sim_log:
+				print("[%.1f] cable MISS" % hazards.elapsed)
+			message = "缆绳空放"
+			message_timer = 0.9
 
 
 func _detach_last() -> void:
 	if state != "playing" or paused:
 		return
-	if towed.is_empty():
+	var res: Dictionary = towing.detach_last(tug_pos, tug_vel, pods, rng)
+	if not res.ok:
 		message = "当前没有挂缆"
 		message_timer = 0.9
 		return
-	var pod: Dictionary = towed.pop_back()
-	pod["spin"] = rng.randf_range(-0.4, 0.4)
-	var away: Vector2 = pod.pos - tug_pos
-	if away.length() > 0.01:
-		pod["vel"] = pod.vel * 0.5 + away.normalized() * 40.0 + tug_vel * 0.25
-	pod["tension"] = 0.0
-	pods.append(pod)
 	_play_sfx("detach")
-	message = "已解缆 · 拖曳 %d/%d" % [towed.size(), MAX_TOW]
+	message = "已解缆 · 拖曳 %d/%d" % [towing.towed.size(), towing.max_tow]
+	message_timer = 1.1
+
+
+func _detach_all() -> void:
+	if state != "playing" or paused:
+		return
+	var detached: Array = towing.detach_all(tug_pos, tug_vel, pods, rng)
+	if detached.is_empty():
+		message = "当前没有挂缆"
+		message_timer = 0.9
+		return
+	_play_sfx("detach")
+	message = "已全部解缆（%d 个）" % detached.size()
 	message_timer = 1.1
 
 
 func _update_towed(delta: float) -> void:
-	var i := towed.size() - 1
-	while i >= 0:
-		var pod: Dictionary = towed[i]
-		var rope_len: float = pod.rope_len
-		if rope_len > ROPE_MAX:
-			rope_len = max(ROPE_MAX, rope_len - ROPE_REEL_SPEED * delta)
-			pod.rope_len = rope_len
+	towing.apply_station_tractor(delta, STATION_POS, STATION_DELIVER_RADIUS + 58.0, 300.0)
+	var tow_ev: Dictionary = towing.step_towed(delta, tug_pos, tug_vel, PLAY_RECT, pods, rng)
+	if not tow_ev.overload_snapped.is_empty():
+		_play_sfx("hit")
+		shake = maxf(shake, 7.0)
+		message = "缆绳持续过载崩断！"
+		message_timer = 1.4
+		if sim_log:
+			print("[%.1f] SNAP overload" % hazards.elapsed)
 
-		var to_pod: Vector2 = pod.pos - tug_pos
-		var dist := to_pod.length()
-		var rope_dir := to_pod / dist if dist > 0.001 else Vector2.RIGHT
-		var ratio: float = dist / maxf(rope_len, 1.0)
-		pod.tension = clamp((ratio - 0.82) / 0.18, 0.0, 1.0)
+	var snap_events: Array = hazards.resolve_towed_rock_collisions(towing, rocks, pods, rng)
+	if not snap_events.is_empty():
+		_play_sfx("hit")
+		shake = maxf(shake, 8.0)
+		message = "货舱撞上碎星，缆绳崩断！"
+		message_timer = 1.4
+		if sim_log:
+			print("[%.1f] SNAP pod-rock count=%d" % [hazards.elapsed, snap_events.size()])
 
-		# 缆绳张力：绷紧时把货舱拽向拖船、并把它拉向拖船速度
-		if ratio > 0.86:
-			var pull: float = (ratio - 0.86) / 0.14
-			pod.vel += (-rope_dir) * 520.0 * pull * delta
-		if dist > rope_len:
-			pod.pos = tug_pos + rope_dir * rope_len
-			var radial_out: float = pod.vel.dot(rope_dir)
-			if radial_out > 0.0:
-				pod.vel -= rope_dir * radial_out
-			pod.vel = pod.vel.lerp(tug_vel, clamp(5.0 * delta, 0.0, 1.0))
-			pod.tension = 1.0
-
-		pod.vel *= exp(-1.6 * delta)
-		var next_pos: Vector2 = pod.pos + pod.vel * delta
-		next_pos.x = clamp(next_pos.x, PLAY_RECT.position.x + POD_RADIUS, PLAY_RECT.end.x - POD_RADIUS)
-		next_pos.y = clamp(next_pos.y, PLAY_RECT.position.y + POD_RADIUS, PLAY_RECT.end.y - POD_RADIUS)
-		var after_vec: Vector2 = next_pos - tug_pos
-		var after_dist := after_vec.length()
-		if after_dist > rope_len:
-			next_pos = tug_pos + after_vec / after_dist * rope_len
-			var radial2: float = pod.vel.dot(after_vec / after_dist)
-			if radial2 > 0.0:
-				pod.vel -= after_vec / after_dist * radial2
-		pod.pos = next_pos
-
-		# 被拖曳的货舱撞上碎星：缆绳崩断，货舱脱钩漂流
-		var snapped := false
-		for rock in rocks:
-			if pod.pos.distance_to(rock.pos) < rock.radius + POD_RADIUS * 0.82:
-				var push_dir: Vector2 = (pod.pos - rock.pos).normalized()
-				pod.pos = rock.pos + push_dir * (rock.radius + POD_RADIUS * 0.82)
-				pod.vel = pod.vel * 0.4 + push_dir * 150.0
-				pod.spin = rng.randf_range(-0.5, 0.5)
-				pod.tension = 0.0
-				towed.remove_at(i)
-				pods.append(pod)
-				if sim_log: print("[%.1f] SNAP pod-rock" % elapsed)
-				message = "货舱撞上碎星，缆绳崩断！"
-				message_timer = 1.4
-				_play_sfx("hit")
-				snapped = true
-				break
-		if snapped:
-			i -= 1
-			continue
-
-		if pod.vel.length() > 26.0:
-			pod.rot = lerp_angle(pod.rot, pod.vel.angle(), clamp(4.5 * delta, 0.0, 1.0))
-		pod.node.position = pod.pos
-		pod.node.rotation = pod.rot
-		i -= 1
+	_sync_sprites(towing.towed)
 
 
-func _update_pods(delta: float) -> void:
-	for pod in pods:
-		_move_drifter(pod, delta, POD_RADIUS)
+func _update_drifters(delta: float) -> void:
+	hazards.step_drifters(pods, delta, PLAY_RECT, POD_RADIUS)
+	hazards.step_drifters(rocks, delta, PLAY_RECT, 28.0)
+	hazards.deflect_rocks_from_station(rocks, STATION_POS, STATION_ROCK_KEEPOUT, delta)
+	hazards.resolve_rock_rock_collisions(rocks)
+	hazards.resolve_rock_pod_collisions(rocks, pods)
+	_sync_sprites(pods)
+	_sync_sprites(rocks)
 
 
-func _update_rocks(delta: float) -> void:
-	for rock in rocks:
-		_move_drifter(rock, delta, rock.radius)
-
-
-func _move_drifter(item: Dictionary, delta: float, radius: float) -> void:
-	var pos: Vector2 = item.pos
-	var vel: Vector2 = item.vel
-	pos += vel * delta
-	var min_x := PLAY_RECT.position.x + radius
-	var max_x := PLAY_RECT.end.x - radius
-	var min_y := PLAY_RECT.position.y + radius
-	var max_y := PLAY_RECT.end.y - radius
-	if pos.x < min_x:
-		pos.x = min_x
-		vel.x = abs(vel.x)
-	elif pos.x > max_x:
-		pos.x = max_x
-		vel.x = -abs(vel.x)
-	if pos.y < min_y:
-		pos.y = min_y
-		vel.y = abs(vel.y)
-	elif pos.y > max_y:
-		pos.y = max_y
-		vel.y = -abs(vel.y)
-	item.pos = pos
-	item.vel = vel
-	item.rot += item.spin * delta
-	item.node.position = pos
-	item.node.rotation = item.rot
+func _sync_sprites(items: Array) -> void:
+	for item in items:
+		if item.has("node") and is_instance_valid(item.node):
+			item.node.position = item.pos
+			item.node.rotation = float(item.get("rot", 0.0))
 
 
 func _check_delivery() -> void:
-	var i := towed.size() - 1
-	while i >= 0:
-		var pod: Dictionary = towed[i]
-		if pod.pos.distance_to(STATION_POS) <= STATION_DELIVER_RADIUS:
+	var res: Dictionary = hazards.process_deliveries(towing, STATION_POS, STATION_DELIVER_RADIUS)
+	if res.delivered.is_empty():
+		return
+	for entry in res.delivered:
+		var pod: Dictionary = entry.pod
+		if pod.has("node") and is_instance_valid(pod.node):
 			pod.node.queue_free()
-			towed.remove_at(i)
-			quota += 1
-			score += 100
-			_play_sfx("salvage")
-			if sim_log: print("[%.1f] deliver quota=%d score=%d" % [elapsed, quota + 1, score + 100])
-			message = "回收成功 +100"
-			message_timer = 1.4
-			if quota >= QUOTA_GOAL:
-				_finish_round(true, "")
-				return
+		_play_sfx("salvage")
+		var pts: int = int(entry.points)
+		var streak: int = int(entry.streak)
+		if sim_log:
+			print("[%.1f] deliver quota=%d score=%d streak=%d" % [hazards.elapsed, hazards.quota, hazards.score, streak])
+		if streak >= 2:
+			message = "回收成功 +%d（连交 ×%d）" % [pts, streak]
+		else:
+			message = "回收成功 +%d" % pts
+		message_timer = 1.5
+		if not res.won:
 			_spawn_pod()
-		i -= 1
+	if res.won:
+		_finish_round(true, "")
 
 
 func _finish_round(won: bool, reason: String) -> void:
 	state = "won" if won else "lost"
 	paused = false
-	cable_active = false
+	towing.cancel_cable()
 	ai_move = Vector2.ZERO
 	if won:
 		_play_sfx("win")
@@ -1060,66 +1018,97 @@ func _finish_round(won: bool, reason: String) -> void:
 	result_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55) if won else Color(1.0, 0.55, 0.48))
 	result_sub.text = "配额达标，拖船安全返航" if won else reason
 	result_icon.modulate = Color(1.0, 0.84, 0.45) if won else Color(0.6, 0.68, 0.8, 0.8)
-	result_stats.text = "得分 %d　　配额 %d / %d\n船体 %d　　剩余时间 %.1f 秒\n本局用时 %.1f 秒　　第 %d 局" % [
-		score, quota, QUOTA_GOAL, int(ceil(hull)), max(time_left, 0.0), elapsed, round_num
+	result_stats.text = "得分 %d　　配额 %d / %d\n船体 %d　　剩余时间 %.1f 秒\n受撞 %d 次 · 断缆 %d 次　　用时 %.1f 秒（第 %d 局）" % [
+		hazards.score, hazards.quota, hazards.quota_goal,
+		int(ceil(hazards.hull)), maxf(hazards.time_left, 0.0),
+		hazards.hits_taken, hazards.snaps_by_rock + towing.total_overload_snaps,
+		hazards.elapsed, round_num
 	]
 	_update_hud()
 	_publish_state()
 	queue_redraw()
 	if auto_quit:
-		print("DRIFTCOIL_RESULT state=%s quota=%d score=%d hull=%.1f time_left=%.2f elapsed=%.2f round=%d" % [state, quota, score, hull, time_left, elapsed, round_num])
+		for p in sfx.values():
+			(p as AudioStreamPlayer).stop()
+		print("DRIFTCOIL_RESULT state=%s quota=%d score=%d hull=%.1f time_left=%.2f elapsed=%.2f round=%d hits=%d snaps=%d" % [
+			state, hazards.quota, hazards.score, hazards.hull, hazards.time_left, hazards.elapsed, round_num,
+			hazards.hits_taken, hazards.snaps_by_rock + towing.total_overload_snaps
+		])
 		get_tree().quit(0 if won else 1)
 
 
-func _max_tension() -> float:
-	var m := 0.0
-	for pod in towed:
-		m = max(m, float(pod.get("tension", 0.0)))
-	return m
+func _exit_tree() -> void:
+	for p in sfx.values():
+		if is_instance_valid(p):
+			(p as AudioStreamPlayer).stop()
+	towing.reset()
+	pods.clear()
+	rocks.clear()
 
 
 func _update_hud() -> void:
-	quota_label.text = "配额 %d / %d" % [quota, QUOTA_GOAL]
+	quota_label.text = "配额 %d / %d" % [hazards.quota, hazards.quota_goal]
 	for i in range(quota_stars.size()):
 		var star: TextureRect = quota_stars[i]
-		if i < quota:
+		if i < hazards.quota:
 			star.modulate = Color(1.0, 0.82, 0.35)
 		else:
 			star.modulate = Color(0.34, 0.4, 0.52, 0.75)
-	hull_label.text = "船体 %d" % int(ceil(hull))
-	hull_bar.max_value = HULL_MAX
-	hull_bar.value = hull
-	if hull < 45.0:
-		hull_bar.tint_progress = Color(1.0, 0.45, 0.42)
+
+	hull_label.text = "船体 %d" % int(ceil(hazards.hull))
+	hull_bar.max_value = hazards.hull_max
+	hull_bar.value = hazards.hull
+	var hull_state := hazards.get_hull_state()
+	if hull_state == "critical" or hull_state == "destroyed":
+		hull_bar.tint_progress = Color(1.0, 0.42, 0.38)
 		hull_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.42))
+	elif hull_state == "damaged":
+		hull_bar.tint_progress = Color(1.0, 0.78, 0.40)
+		hull_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.52))
 	else:
 		hull_bar.tint_progress = Color(0.5, 0.95, 0.78)
 		hull_label.add_theme_color_override("font_color", Color(0.75, 0.95, 0.85))
-	time_label.text = "时间 %.1f s" % max(time_left, 0.0)
-	time_bar.max_value = round_length
-	time_bar.value = max(time_left, 0.0)
-	if time_left < 15.0:
+
+	time_label.text = "时间 %.1f s" % maxf(hazards.time_left, 0.0)
+	time_bar.max_value = hazards.round_length
+	time_bar.value = maxf(hazards.time_left, 0.0)
+	if hazards.is_time_critical() or hazards.time_left <= 0.0:
 		time_bar.tint_progress = Color(1.0, 0.55, 0.35)
 		time_label.add_theme_color_override("font_color", Color(1.0, 0.62, 0.4))
 	else:
 		time_bar.tint_progress = Color(0.5, 0.82, 1.0)
 		time_label.add_theme_color_override("font_color", Color(0.8, 0.9, 1.0))
-	tow_label.text = "拖曳 %d / %d" % [towed.size(), MAX_TOW]
-	if towed.is_empty():
+
+	tow_label.text = "拖曳 %d / %d" % [towing.towed.size(), towing.max_tow]
+	if towing.towed.is_empty():
 		tension_label.text = "张力 --"
 		tension_label.add_theme_color_override("font_color", Color(0.62, 0.7, 0.82))
 	else:
-		var t := _max_tension()
-		tension_label.text = "张力 %d%%" % int(round(t * 100.0))
-		tension_label.add_theme_color_override("font_color", Color(0.92, 0.95, 0.75).lerp(Color(1.0, 0.5, 0.35), t))
+		var t := towing.max_tension()
+		var ov := towing.max_overload_ratio()
+		var avg_len := int(roundf(towing.average_rope_length()))
+		if ov > 0.35:
+			tension_label.text = "缆%d · 过载 %d%%!" % [avg_len, int(roundf(ov * 100.0))]
+			tension_label.add_theme_color_override("font_color", Color(1.0, 0.38, 0.32))
+		else:
+			tension_label.text = "缆%d · 张力 %d%%" % [avg_len, int(roundf(t * 100.0))]
+			tension_label.add_theme_color_override("font_color", Color(0.92, 0.95, 0.75).lerp(Color(1.0, 0.5, 0.35), t))
 	msg_label.text = message
 
 
-# ---------------------------------------------------------------- 自动试玩（M1-5 冒烟 / 本地自检）
+# ---------------------------------------------------------------- 自动试玩（冒烟 / 本地自检）
 
-func _autoplay_control() -> void:
+func _is_line_blocked_by_rock(from_pt: Vector2, to_pt: Vector2) -> bool:
+	for rock in rocks:
+		var closest := Geometry2D.get_closest_point_to_segment(rock.pos, from_pt, to_pt)
+		if closest.distance_to(rock.pos) <= float(rock.radius) * 0.95:
+			return true
+	return false
+
+
+func _autoplay_control(delta: float) -> void:
 	var target_pod_idx := -1
-	if towed.size() < MAX_TOW:
+	if not towing.is_full():
 		var best := INF
 		for i in range(pods.size()):
 			var d: float = tug_pos.distance_to(pods[i].pos)
@@ -1128,16 +1117,16 @@ func _autoplay_control() -> void:
 				target_pod_idx = i
 
 	var go_station := false
-	if towed.size() >= MAX_TOW:
+	if towing.is_full():
 		go_station = true
-	elif towed.size() > 0:
+	elif not towing.towed.is_empty():
 		if target_pod_idx == -1:
 			go_station = true
 		else:
 			var near_pod: float = tug_pos.distance_to(pods[target_pod_idx].pos)
-			if near_pod > 300.0 or time_left < 28.0:
+			if near_pod > 300.0 or hazards.time_left < 28.0:
 				go_station = true
-	if towed.is_empty() and target_pod_idx == -1:
+	if towing.towed.is_empty() and target_pod_idx == -1:
 		go_station = true
 
 	var target_pos := STATION_POS
@@ -1145,22 +1134,26 @@ func _autoplay_control() -> void:
 	if not go_station and target_pod_idx >= 0:
 		pod = pods[target_pod_idx]
 		target_pos = pod.pos
-	elif not towed.is_empty():
-		# 拖曳中：朝牵引站方向冲过去，让身后的货舱扫过牵引站
-		var to_station: Vector2 = STATION_POS - tug_pos
-		if to_station.length() < 260.0:
-			target_pos = STATION_POS + to_station.normalized() * 150.0
+	elif not towing.towed.is_empty():
+		# 拖曳返航：收短缆绳并围绕牵引站切线扫掠，让身后的拖曳队列稳稳穿过交付圈
+		towing.adjust_rope_length(-towing.rope_adjust_speed * delta)
+		var dist_to_station := tug_pos.distance_to(STATION_POS)
+		if dist_to_station < 165.0:
+			var orbit_angle := fmod(hazards.elapsed * 2.1, TAU)
+			target_pos = STATION_POS + Vector2(cos(orbit_angle) * 95.0, sin(orbit_angle) * 95.0)
+			target_pos.x = clampf(target_pos.x, PLAY_RECT.position.x + 60.0, PLAY_RECT.end.x - 60.0)
+			target_pos.y = clampf(target_pos.y, PLAY_RECT.position.y + 48.0, PLAY_RECT.end.y - 60.0)
+		else:
+			target_pos = STATION_POS
 
 	var desired: Vector2 = target_pos - tug_pos
 	var to_target := desired.normalized() if desired.length() > 0.01 else Vector2.RIGHT
 	var move := to_target
 
-	# 靠近货舱时按距离收油门，缓慢逼近避免冲过头
-	var dist0 := 1e9
 	if not pod.is_empty():
 		var to_pod0: Vector2 = pod.pos - tug_pos
-		dist0 = to_pod0.length()
-		var throttle: float = clampf((dist0 - 55.0) / 220.0, 0.12, 1.0)
+		var dist0 := to_pod0.length()
+		var throttle: float = clampf((dist0 - 55.0) / 220.0, 0.14, 1.0)
 		move = to_pod0.normalized() * throttle
 
 	# 避开碎星：前方有礁石时向侧面绕行，贴太近再叠加径向外推
@@ -1168,22 +1161,23 @@ func _autoplay_control() -> void:
 	for rock in rocks:
 		var rel: Vector2 = rock.pos - tug_pos
 		var d := rel.length()
-		var safe: float = rock.radius + (62.0 if towed.is_empty() else 76.0)
+		var safe: float = float(rock.radius) + (64.0 if towing.towed.is_empty() else 82.0)
 		var along: float = rel.dot(to_target)
 		var lateral: float = rel.dot(perp)
-		if along > -30.0 and along < 140.0 and absf(lateral) < safe and d > 0.01:
+		if along > -30.0 and along < 150.0 and absf(lateral) < safe and d > 0.01:
 			var side: float = -1.0 if lateral >= 0.0 else 1.0
-			move += perp * side * (1.0 - absf(lateral) / safe) * 2.2
-		if d < rock.radius + 42.0 and d > 0.01:
-			move += (tug_pos - rock.pos).normalized() * 2.6
+			move += perp * side * (1.0 - absf(lateral) / safe) * 2.3
+		if d < float(rock.radius) + 46.0 and d > 0.01:
+			move += (tug_pos - rock.pos).normalized() * 2.8
 	ai_move = move.normalized() if move.length() > 0.01 else to_target
 
-	if not pod.is_empty() and not cable_active and towed.size() < MAX_TOW:
+	if not pod.is_empty() and not towing.cable_active and not towing.is_full():
 		var to_pod: Vector2 = pod.pos - tug_pos
 		var dist := to_pod.length()
 		var aim_err: float = absf(angle_difference(tug_angle, to_pod.angle())) * dist
-		if dist > 8.0 and dist < CABLE_MAX_LEN - 20.0 and aim_err < 20.0:
-			_launch_cable()
+		if dist > 8.0 and dist < towing.cable_max_len - 20.0 and aim_err < 20.0:
+			if not _is_line_blocked_by_rock(tug_pos, pod.pos):
+				_launch_cable()
 
 
 # ---------------------------------------------------------------- 绘制
@@ -1194,46 +1188,50 @@ func _draw() -> void:
 	draw_circle(Vector2(1060.0, 560.0), 320.0, Color(0.24, 0.12, 0.28, 0.16))
 	draw_circle(Vector2(660.0, 400.0), 200.0, Color(0.08, 0.22, 0.28, 0.14))
 	for s in stars:
-		var twinkle: float = 0.4 + 0.45 * sin(elapsed * s.speed + s.phase)
-		draw_circle(s.pos, s.r, Color(0.82, 0.88, 1.0, clamp(twinkle, 0.15, 0.95)))
+		var twinkle: float = 0.4 + 0.45 * sin(bg_elapsed * s.speed + s.phase)
+		draw_circle(s.pos, s.r, Color(0.82, 0.88, 1.0, clampf(twinkle, 0.15, 0.95)))
 	draw_rect(PLAY_RECT, Color(0.35, 0.55, 0.85, 0.16), false, 2.0)
 
-	var pulse := 0.5 + 0.5 * sin(elapsed * 2.2)
+	var pulse := 0.5 + 0.5 * sin(bg_elapsed * 2.2)
+	draw_arc(STATION_POS, STATION_DELIVER_RADIUS + 58.0, 0.0, TAU, 56, Color(0.38, 0.78, 0.98, 0.11), 1.5)
 	draw_arc(STATION_POS, STATION_DELIVER_RADIUS, 0.0, TAU, 48, Color(0.45, 0.85, 1.0, 0.45 + 0.2 * pulse), 3.0)
 	draw_arc(STATION_POS, STATION_DELIVER_RADIUS + 10.0 + 4.0 * pulse, 0.0, TAU, 48, Color(0.45, 0.85, 1.0, 0.16), 2.0)
 
-	# 拖曳缆绳：松弛时下垂，绷紧时笔直并变红
-	for pod in towed:
-		var tug_hook := tug_pos + Vector2.RIGHT.rotated(tug_angle) * 12.0
-		var dist: float = tug_hook.distance_to(pod.pos)
-		var rope_len: float = max(float(pod.rope_len), 1.0)
-		var slack: float = max(0.0, rope_len - dist)
-		var dir: Vector2 = (pod.pos - tug_hook).normalized() if dist > 0.01 else Vector2.RIGHT
+	# 拖曳链式缆绳：由 TowingSystem.get_rope_segments 统一提供每段锚点/松弛度/张力/过载比
+	for seg in towing.get_rope_segments(tug_pos, tug_angle):
+		var from_pt: Vector2 = seg.from
+		var to_pt: Vector2 = seg.to
+		var dist: float = float(seg.dist)
+		var slack: float = float(seg.slack)
+		var tension: float = float(seg.tension)
+		var ov: float = float(seg.overload_ratio)
+		var dir: Vector2 = (to_pt - from_pt).normalized() if dist > 0.01 else Vector2.RIGHT
 		var side: Vector2 = dir.rotated(PI * 0.5)
-		var sag: float = clamp(slack * 0.42, 0.0, 64.0)
-		var tension: float = float(pod.get("tension", 0.0))
-		var rope_color := Color(0.95, 0.8, 0.45, 0.78).lerp(Color(1.0, 0.46, 0.26, 1.0), tension)
-		var rope_width: float = 2.6 + tension * 1.6
+		var sag: float = clampf(slack * 0.42, 0.0, 64.0)
+		var base_col := Color(0.95, 0.8, 0.45, 0.78).lerp(Color(1.0, 0.46, 0.26, 1.0), tension)
+		if ov > 0.25:
+			base_col = base_col.lerp(Color(1.0, 0.2, 0.18, 1.0), clampf(ov, 0.0, 1.0))
+		var rope_width: float = 2.6 + tension * 1.6 + ov * 1.2
 		var pts := PackedVector2Array([
-			tug_hook,
-			tug_hook.lerp(pod.pos, 0.5) + side * sag,
-			pod.pos,
+			from_pt,
+			from_pt.lerp(to_pt, 0.5) + side * sag,
+			to_pt,
 		])
-		draw_polyline(pts, rope_color, rope_width, true)
-		if tension > 0.75:
-			draw_circle(tug_hook, 4.0 + 1.5 * pulse, Color(1.0, 0.6, 0.35, 0.9))
+		draw_polyline(pts, base_col, rope_width, true)
+		if tension > 0.75 or ov > 0.25:
+			draw_circle(from_pt, 4.0 + 1.8 * pulse, Color(1.0, 0.52, 0.30, 0.92))
 
 	# 抛出的缆绳
-	if cable_active:
-		draw_line(tug_pos + cable_dir * 30.0, cable_pos, Color(1.0, 0.85, 0.45, 0.96), 4.0, true)
-		draw_circle(cable_pos, 10.0, Color(1.0, 0.85, 0.45, 0.28))
-		draw_circle(cable_pos, 5.5, Color(1.0, 0.92, 0.65, 0.98))
+	if towing.cable_active:
+		draw_line(tug_pos + towing.cable_dir * 30.0, towing.cable_pos, Color(1.0, 0.85, 0.45, 0.96), 4.0, true)
+		draw_circle(towing.cable_pos, 10.0, Color(1.0, 0.85, 0.45, 0.28))
+		draw_circle(towing.cable_pos, 5.5, Color(1.0, 0.92, 0.65, 0.98))
 
 	# 推进尾焰
 	if state == "playing" and not paused and tug_vel.length() > 60.0:
 		var back := Vector2.RIGHT.rotated(tug_angle) * -1.0
 		var side2 := back.rotated(PI * 0.5)
-		var flame_len: float = clamp(tug_vel.length() * 0.09, 6.0, 26.0) * (0.85 + 0.15 * sin(elapsed * 28.0))
+		var flame_len: float = clampf(tug_vel.length() * 0.09, 6.0, 26.0) * (0.85 + 0.15 * sin(bg_elapsed * 28.0))
 		var base: Vector2 = tug_pos + back * 20.0
 		draw_polyline(PackedVector2Array([
 			base + side2 * 6.0,
