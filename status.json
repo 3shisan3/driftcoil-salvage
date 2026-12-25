@@ -5,15 +5,15 @@
   "tech": "Godot 4.7.2 + GDScript (2D, Web + Windows)",
   "size": "XL",
   "phase": "M2",
-  "milestone": "M2-1、M2-2 完成（剩余 3 条）：抛缆与拖曳物理模块（scripts/towing.gd + 32 项单测）与碎星障碍/船体损伤/限时配额模块（scripts/hazards_quota.gd + 26 项单元与联动测试）",
+  "milestone": "M2 全部完成（剩余 0 条）：M2-3 手动/自动存档读档（save_manager.gd + Web IndexedDB 刷新恢复 + 21 单测）、M2-4 设置与输入（settings_manager.gd 音量/静音/键位改绑持久化 + 22 单测）、M2-5 数据驱动配置表（data/game_config.json + config_loader.gd + 19 单测）",
   "repo": "3shisan3/driftcoil-salvage",
   "url": "https://3shisan3.github.io/driftcoil-salvage/",
   "artifact": "docs/index.html",
   "deploy_status": "ok",
-  "next_step": "实现 M2-3 存档与读档（user:// 持久化含 Web IndexedDB，支持手动/自动存档、版本校验与刷新恢复），并补单元测试与 Playwright 持久化验证",
+  "next_step": "进入 M3-1 与 M3-2：扩充货舱类型/碎星变体/牵引站升级与随机空间事件（由 data/game_config.json 驱动）并做前中后期数值曲线平衡与单测",
   "blocked": false,
   "blocked_reason": "",
-  "shifts": 3,
+  "shifts": 4,
   "started_at": "2026-12-21T03:21:04+08:00",
-  "updated_at": "2026-12-25T18:36:00+08:00"
+  "updated_at": "2026-12-26T03:38:00+08:00"
 }
