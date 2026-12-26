@@ -1,5 +1,6 @@
 {
   "schema_version": 1,
+  "field": {"upgrade_at": 2, "elite_at": 4, "reach_step": 22, "power_step": 90, "period": 6, "duration": 4, "surge": 180, "fog": 100, "repair": 14},
   "round": {
     "quota_goal": 5,
     "default_round_time": 90.0,
@@ -43,7 +44,8 @@
     "base_delivery_score": 100,
     "streak_bonus_score": 25,
     "streak_window": 6.0,
-    "rock_tiers": {
+      "rock_tiers": {
+      "ion": {"weight": 0.2, "scale_min": 0.42, "scale_max": 0.51, "speed_min": 48, "speed_max": 66, "damage": 16, "mass": 0.8},
       "small": {
         "weight": 0.30,
         "scale_min": 0.40,
@@ -74,6 +76,8 @@
     }
   },
   "pod_types": [
+    {"id":"core", "label":"金核", "weight":0.35, "sprite_indices":[1], "mass":1.35, "score_mult":1.8, "radius":27, "speed_min":12, "speed_max":30},
+    {"id":"med", "label":"维修舱", "weight":0.35, "sprite_indices":[3], "mass":0.85, "score_mult":0.8, "radius":25, "speed_min":24, "speed_max":42},
     {
       "id": "standard",
       "label": "标准货舱",

@@ -141,6 +141,9 @@ var ai_move := Vector2.ZERO
 var hud_layer: CanvasLayer
 var overlay_layer: CanvasLayer
 var quota_label: Label
+var field_label: Label
+var weather_seed := 0
+var field: Dictionary
 var hull_label: Label
 var time_label: Label
 var tow_label: Label
@@ -222,6 +225,7 @@ func _load_game_config() -> void:
 
 func _apply_config() -> void:
 	var cfg: Dictionary = config_loader.config
+	field = cfg.get("field", {"upgrade_at":2,"elite_at":4,"reach_step":22,"power_step":90,"period":16,"duration":7,"surge":180,"fog":100,"repair":14})
 	var r: Dictionary = cfg.get("round", {})
 	var t: Dictionary = cfg.get("tug", {})
 	var av: Dictionary = cfg.get("autosave", {})
@@ -428,6 +432,7 @@ func _build_hud() -> void:
 	_make_icon(hud_layer, ICON_TARGET, Vector2(20.0, 15.0), Vector2(36.0, 36.0), Color(1.0, 0.84, 0.45))
 	quota_label = _make_label(hud_layer, "", Vector2(62.0, 12.0), 28, Color(1.0, 0.86, 0.55))
 	quota_label.add_theme_constant_override("outline_size", 4)
+	field_label = _make_label(hud_layer, "", Vector2(24, 76), 17, Color.AQUAMARINE)
 	_rebuild_quota_stars()
 
 	hull_label = _make_label(hud_layer, "", Vector2(378.0, 6.0), 20, Color(0.75, 0.95, 0.85))
@@ -910,6 +915,7 @@ func _perform_save(save_type: String, run_active: bool) -> bool:
 		pods,
 		rocks
 	)
+	snap["weather_seed"] = weather_seed
 	var res: Dictionary = save_mgr.save_data(career, snap, save_type)
 	last_save_ok = bool(res.get("ok", false))
 	if last_save_ok:
@@ -986,6 +992,8 @@ func _load_saved_game() -> bool:
 	hazards.hull = clampf(float(run.get("hull", hazards.hull_max)), 0.0, hazards.hull_max)
 	hazards.hit_cooldown = maxf(0.0, float(run.get("hit_cooldown", 0.0)))
 	hazards.elapsed = maxf(0.0, float(run.get("elapsed", 0.0)))
+	weather_seed = int(run.get("weather_seed", 0))
+	_refresh_field()
 	hazards.time_left = clampf(float(run.get("time_left", round_length)), 0.0, round_length)
 	hazards.deliveries_streak = maxi(0, int(run.get("deliveries_streak", 0)))
 	hazards.last_delivery_elapsed = float(run.get("last_delivery_elapsed", -99.0))
@@ -1232,6 +1240,8 @@ func _setup_round() -> void:
 
 	towing.reset()
 	hazards.reset(round_length, quota_goal)
+	weather_seed = 0 if autoplay else randi_range(0, 65535)
+	_refresh_field()
 	_rebuild_quota_stars()
 
 	shake = 0.0
@@ -1257,6 +1267,9 @@ func _instantiate_pod_from_dict(pod_data: Dictionary) -> Dictionary:
 	var tex_idx: int = clampi(int(pod_data.get("tex_idx", 0)), 0, TEX_PODS.size() - 1)
 	sprite.texture = TEX_PODS[tex_idx]
 	sprite.position = pod_data.pos
+	match pod_data.get("type_id", ""):
+		"core": sprite.modulate = Color.GOLD
+		"med": sprite.modulate = Color.SPRING_GREEN
 	sprite.scale = Vector2(0.56, 0.56)
 	sprite.rotation = float(pod_data.get("rot", 0.0))
 	world.add_child(sprite)
@@ -1305,6 +1318,8 @@ func _instantiate_rock_from_dict(rock_data: Dictionary) -> Dictionary:
 		sprite.modulate = Color(1.0, 0.86, 0.80, 1.0)
 	elif tier == "small":
 		sprite.modulate = Color(0.86, 0.94, 1.0, 1.0)
+	elif tier == "ion":
+		sprite.modulate = Color.VIOLET
 	sprite.rotation = float(rock_data.get("rot", 0.0))
 	world.add_child(sprite)
 	rock_data["node"] = sprite
@@ -1484,6 +1499,8 @@ func _process(delta: float) -> void:
 		_sync_sprites(rocks)
 		queue_redraw()
 		return
+
+		_refresh_field()
 
 	if state == "playing" and not paused:
 		bg_elapsed += delta
@@ -1671,6 +1688,20 @@ func _detach_all() -> void:
 	message_timer = 1.1
 
 
+func _refresh_field() -> void:
+	var stage := int(hazards.quota >= field.upgrade_at) + int(hazards.quota >= field.elite_at)
+	var cycle := floori(hazards.elapsed / field.period)
+	var active: bool = cycle > 0 and fmod(hazards.elapsed, field.period) < field.duration
+	var boost := 0
+	if active:
+		boost = field.surge if hash(Vector2i(weather_seed, cycle)) % 2 == 0 else -field.fog
+	var base: Dictionary = config_loader.config.round
+	station_tractor_extra_radius = base.station_tractor_extra_radius + stage * field.reach_step
+	station_tractor_strength = maxf(50, base.station_tractor_strength + stage * field.power_step + boost)
+	var weather := "磁暴减弱" if boost < 0 else ("潮汐增强" if active else "平静")
+	field_label.text = "牵引站 Lv.%d  ·  %s   |   金核高分  绿舱维修  紫星高速" % [stage + 1, weather]
+
+
 func _update_towed(delta: float) -> void:
 	towing.apply_station_tractor(delta, station_pos, station_deliver_radius + station_tractor_extra_radius, station_tractor_strength)
 	var tow_ev: Dictionary = towing.step_towed(delta, tug_pos, tug_vel, PLAY_RECT, pods, rng)
@@ -1717,6 +1748,8 @@ func _check_delivery() -> void:
 		return
 	for entry in res.delivered:
 		var pod: Dictionary = entry.pod
+		if pod.get("type_id") == "med":
+			hazards.hull = minf(hazards.hull_max, hazards.hull + field.repair)
 		if pod.has("node") and is_instance_valid(pod.node):
 			pod.node.queue_free()
 		_play_sfx("salvage")

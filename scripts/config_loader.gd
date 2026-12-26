@@ -288,6 +288,14 @@ func _merge_and_sanitize(base: Dictionary, incoming: Dictionary) -> Dictionary:
 		if not cleaned_pods.is_empty():
 			out["pod_types"] = cleaned_pods
 
+	var field: Dictionary = out.get("field", {"upgrade_at":2,"elite_at":4,"reach_step":22,"power_step":90,"period":16,"duration":7,"surge":180,"fog":100,"repair":14})
+	if incoming.get("field") is Dictionary:
+		for key in field:
+			var value = incoming.field.get(key)
+			if value is float or value is int:
+				field[key] = clampi(int(value), 1, 500)
+	out["field"] = field
+
 	if incoming.has("autosave") and incoming["autosave"] is Dictionary:
 		var av: Dictionary = out["autosave"]
 		var iav: Dictionary = incoming["autosave"]
