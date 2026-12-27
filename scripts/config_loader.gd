@@ -67,31 +67,69 @@ static func build_defaults() -> Dictionary:
 			"streak_window": 6.0,
 			"rock_tiers": {
 				"small": {
-					"weight": 0.30,
+					"label": "轻型碎石",
+					"weight": 0.24,
 					"scale_min": 0.40,
-					"scale_max": 0.49,
+					"scale_max": 0.48,
 					"speed_min": 28.0,
 					"speed_max": 46.0,
 					"damage": 12.0,
 					"mass": 0.7,
+					"sprite_indices": [0, 1, 2],
+					"emp_slow_sec": 0.0,
+					"emp_slow_mult": 1.0,
 				},
 				"medium": {
-					"weight": 0.48,
+					"label": "中型陨岩",
+					"weight": 0.34,
 					"scale_min": 0.50,
-					"scale_max": 0.61,
+					"scale_max": 0.60,
 					"speed_min": 18.0,
 					"speed_max": 34.0,
 					"damage": 20.0,
 					"mass": 1.0,
+					"sprite_indices": [2, 3, 4],
+					"emp_slow_sec": 0.0,
+					"emp_slow_mult": 1.0,
 				},
 				"large": {
-					"weight": 0.22,
+					"label": "巨型陨岩",
+					"weight": 0.16,
 					"scale_min": 0.62,
-					"scale_max": 0.74,
+					"scale_max": 0.72,
 					"speed_min": 10.0,
 					"speed_max": 22.0,
 					"damage": 28.0,
 					"mass": 1.6,
+					"sprite_indices": [4, 5],
+					"emp_slow_sec": 0.0,
+					"emp_slow_mult": 1.0,
+				},
+				"ion": {
+					"label": "紫晶离子星",
+					"weight": 0.15,
+					"scale_min": 0.48,
+					"scale_max": 0.56,
+					"speed_min": 44.0,
+					"speed_max": 62.0,
+					"damage": 16.0,
+					"mass": 0.85,
+					"sprite_indices": [6],
+					"emp_slow_sec": 1.5,
+					"emp_slow_mult": 0.72,
+				},
+				"magma": {
+					"label": "重铁磁星",
+					"weight": 0.11,
+					"scale_min": 0.56,
+					"scale_max": 0.66,
+					"speed_min": 14.0,
+					"speed_max": 26.0,
+					"damage": 30.0,
+					"mass": 1.9,
+					"sprite_indices": [7],
+					"emp_slow_sec": 0.0,
+					"emp_slow_mult": 1.0,
 				},
 			},
 		},
@@ -99,25 +137,99 @@ static func build_defaults() -> Dictionary:
 			{
 				"id": "standard",
 				"label": "标准货舱",
-				"weight": 0.6,
+				"weight": 0.30,
 				"sprite_indices": [0, 1],
 				"mass": 1.0,
 				"score_mult": 1.0,
 				"radius": 26.0,
 				"speed_min": 18.0,
-				"speed_max": 46.0,
+				"speed_max": 44.0,
+				"repair_hull": 0.0,
+				"bonus_time": 0.0,
+				"station_energy": 1,
 			},
 			{
 				"id": "crate",
-				"label": "补给箱",
-				"weight": 0.4,
+				"label": "轻型补给箱",
+				"weight": 0.22,
 				"sprite_indices": [2, 3],
-				"mass": 0.9,
+				"mass": 0.85,
 				"score_mult": 1.0,
 				"radius": 25.0,
 				"speed_min": 22.0,
 				"speed_max": 48.0,
+				"repair_hull": 0.0,
+				"bonus_time": 0.0,
+				"station_energy": 1,
 			},
+			{
+				"id": "core",
+				"label": "金核反应舱",
+				"weight": 0.18,
+				"sprite_indices": [4],
+				"mass": 1.35,
+				"score_mult": 1.8,
+				"radius": 27.0,
+				"speed_min": 12.0,
+				"speed_max": 30.0,
+				"repair_hull": 0.0,
+				"bonus_time": 0.0,
+				"station_energy": 2,
+			},
+			{
+				"id": "repair",
+				"label": "船体维修舱",
+				"weight": 0.16,
+				"sprite_indices": [5],
+				"mass": 0.90,
+				"score_mult": 0.85,
+				"radius": 25.0,
+				"speed_min": 20.0,
+				"speed_max": 42.0,
+				"repair_hull": 16.0,
+				"bonus_time": 0.0,
+				"station_energy": 1,
+			},
+			{
+				"id": "chrono",
+				"label": "时序信标舱",
+				"weight": 0.14,
+				"sprite_indices": [6],
+				"mass": 0.95,
+				"score_mult": 1.15,
+				"radius": 26.0,
+				"speed_min": 18.0,
+				"speed_max": 38.0,
+				"repair_hull": 0.0,
+				"bonus_time": 6.0,
+				"station_energy": 1,
+			},
+		],
+		"station_upgrades": [
+			{"level": 1, "name": "基础阵列", "energy_req": 0, "tractor_radius_bonus": 0.0, "tractor_strength_bonus": 0.0, "streak_window_bonus": 0.0, "score_mult": 1.0, "delivery_repair": 0.0, "overload_resilience": 1.0},
+			{"level": 2, "name": "增压阵列", "energy_req": 2, "tractor_radius_bonus": 26.0, "tractor_strength_bonus": 95.0, "streak_window_bonus": 1.2, "score_mult": 1.10, "delivery_repair": 0.0, "overload_resilience": 1.12},
+			{"level": 3, "name": "超导核心", "energy_req": 4, "tractor_radius_bonus": 54.0, "tractor_strength_bonus": 190.0, "streak_window_bonus": 2.4, "score_mult": 1.20, "delivery_repair": 4.0, "overload_resilience": 1.25},
+		],
+		"routes": {
+			"balanced": {"label": "均衡航道", "short": "均衡", "tug_accel_mult": 1.0, "tug_speed_mult": 1.0, "cable_speed_mult": 1.0, "load_penalty_mult": 1.0, "overload_resilience": 1.0, "damage_taken_mult": 1.0, "score_mult": 1.0, "repair_bonus": 0.0},
+			"swift": {"label": "疾航快运", "short": "疾航", "tug_accel_mult": 1.16, "tug_speed_mult": 1.12, "cable_speed_mult": 1.15, "load_penalty_mult": 1.15, "overload_resilience": 0.90, "damage_taken_mult": 1.15, "score_mult": 1.05, "repair_bonus": 0.0},
+			"heavy": {"label": "重载双拖", "short": "重载", "tug_accel_mult": 0.96, "tug_speed_mult": 0.92, "cable_speed_mult": 0.95, "load_penalty_mult": 0.65, "overload_resilience": 1.35, "damage_taken_mult": 0.82, "score_mult": 1.08, "repair_bonus": 4.0},
+		},
+		"space_events": {
+			"first_event_delay": 8.0,
+			"period_sec": 16.0,
+			"duration_sec": 7.5,
+			"types": {
+				"tractor_surge": {"label": "引力潮汐", "tractor_radius_delta": 36.0, "tractor_strength_delta": 180.0, "rock_speed_mult": 1.0, "overload_rate_mult": 0.90, "score_mult": 1.0, "streak_window_bonus": 0.0, "wind_force": [0.0, 0.0]},
+				"ion_storm": {"label": "离子磁暴", "tractor_radius_delta": -12.0, "tractor_strength_delta": -100.0, "rock_speed_mult": 1.16, "overload_rate_mult": 1.22, "score_mult": 1.12, "streak_window_bonus": 0.0, "wind_force": [0.0, 0.0]},
+				"solar_wind": {"label": "太阳风流", "tractor_radius_delta": 0.0, "tractor_strength_delta": 20.0, "rock_speed_mult": 1.06, "overload_rate_mult": 1.05, "score_mult": 1.05, "streak_window_bonus": 0.5, "wind_force": [62.0, -34.0]},
+				"salvage_rush": {"label": "共振窗口", "tractor_radius_delta": 18.0, "tractor_strength_delta": 60.0, "rock_speed_mult": 1.02, "overload_rate_mult": 0.95, "score_mult": 1.35, "streak_window_bonus": 2.0, "wind_force": [0.0, 0.0]},
+			},
+		},
+		"progression_phases": [
+			{"id": "early", "label": "前期·外环", "min_progress": 0.0, "rock_speed_mult": 0.95, "damage_mult": 0.92, "event_period_mult": 1.15, "event_weights": {"tractor_surge": 0.45, "salvage_rush": 0.35, "solar_wind": 0.20, "ion_storm": 0.0}, "pod_weight_mults": {"standard": 1.20, "crate": 1.15, "core": 0.75, "repair": 1.00, "chrono": 0.85}},
+			{"id": "mid", "label": "中期·增密", "min_progress": 0.34, "rock_speed_mult": 1.08, "damage_mult": 1.00, "event_period_mult": 1.00, "event_weights": {"tractor_surge": 0.28, "salvage_rush": 0.27, "solar_wind": 0.25, "ion_storm": 0.20}, "pod_weight_mults": {"standard": 1.00, "crate": 1.00, "core": 1.15, "repair": 1.05, "chrono": 1.10}},
+			{"id": "late", "label": "后期·冲刺", "min_progress": 0.67, "rock_speed_mult": 1.20, "damage_mult": 1.08, "event_period_mult": 0.88, "event_weights": {"tractor_surge": 0.24, "salvage_rush": 0.30, "solar_wind": 0.22, "ion_storm": 0.24}, "pod_weight_mults": {"standard": 0.85, "crate": 0.85, "core": 1.45, "repair": 1.15, "chrono": 1.25}},
 		],
 		"autosave": {
 			"interval_sec": 15.0,
@@ -250,7 +362,15 @@ func _merge_and_sanitize(base: Dictionary, incoming: Dictionary) -> Dictionary:
 				var smax := clampf(float(raw_tier.get("scale_max", def_tier["scale_max"])), smin, 1.8)
 				var vmin := clampf(float(raw_tier.get("speed_min", def_tier["speed_min"])), 0.0, 200.0)
 				var vmax := clampf(float(raw_tier.get("speed_max", def_tier["speed_max"])), vmin, 260.0)
+				var r_indices: Array = []
+				var raw_r_indices = raw_tier.get("sprite_indices", def_tier.get("sprite_indices", [0]))
+				if raw_r_indices is Array:
+					for ridx in raw_r_indices:
+						r_indices.append(maxi(0, int(ridx)))
+				if r_indices.is_empty():
+					r_indices = [0]
 				tiers[str(tier_name)] = {
+					"label": str(raw_tier.get("label", def_tier.get("label", str(tier_name)))),
 					"weight": maxf(0.01, float(raw_tier.get("weight", def_tier.get("weight", 0.3)))),
 					"scale_min": smin,
 					"scale_max": smax,
@@ -258,6 +378,9 @@ func _merge_and_sanitize(base: Dictionary, incoming: Dictionary) -> Dictionary:
 					"speed_max": vmax,
 					"damage": clampf(float(raw_tier.get("damage", def_tier["damage"])), 1.0, 200.0),
 					"mass": clampf(float(raw_tier.get("mass", def_tier["mass"])), 0.2, 10.0),
+					"sprite_indices": r_indices,
+					"emp_slow_sec": clampf(float(raw_tier.get("emp_slow_sec", def_tier.get("emp_slow_sec", 0.0))), 0.0, 8.0),
+					"emp_slow_mult": clampf(float(raw_tier.get("emp_slow_mult", def_tier.get("emp_slow_mult", 1.0))), 0.35, 1.0),
 				}
 
 	if incoming.has("pod_types") and incoming["pod_types"] is Array and not incoming["pod_types"].is_empty():
@@ -284,17 +407,102 @@ func _merge_and_sanitize(base: Dictionary, incoming: Dictionary) -> Dictionary:
 				"radius": clampf(float(entry.get("radius", 26.0)), 14.0, 48.0),
 				"speed_min": vmin,
 				"speed_max": vmax,
+				"repair_hull": clampf(float(entry.get("repair_hull", 0.0)), 0.0, 100.0),
+				"bonus_time": clampf(float(entry.get("bonus_time", 0.0)), 0.0, 45.0),
+				"station_energy": clampi(int(entry.get("station_energy", 1)), 1, 5),
 			})
 		if not cleaned_pods.is_empty():
 			out["pod_types"] = cleaned_pods
 
-	var field: Dictionary = out.get("field", {"upgrade_at":2,"elite_at":4,"reach_step":22,"power_step":90,"period":16,"duration":7,"surge":180,"fog":100,"repair":14})
-	if incoming.get("field") is Dictionary:
-		for key in field:
-			var value = incoming.field.get(key)
-			if value is float or value is int:
-				field[key] = clampi(int(value), 1, 500)
-	out["field"] = field
+	if incoming.has("station_upgrades") and incoming["station_upgrades"] is Array and not incoming["station_upgrades"].is_empty():
+		var cleaned_ups: Array = []
+		for up in incoming["station_upgrades"]:
+			if not (up is Dictionary):
+				continue
+			cleaned_ups.append({
+				"level": clampi(int(up.get("level", cleaned_ups.size() + 1)), 1, 10),
+				"name": str(up.get("name", "阵列")),
+				"energy_req": clampi(int(up.get("energy_req", 0)), 0, 50),
+				"tractor_radius_bonus": clampf(float(up.get("tractor_radius_bonus", 0.0)), 0.0, 200.0),
+				"tractor_strength_bonus": clampf(float(up.get("tractor_strength_bonus", 0.0)), 0.0, 600.0),
+				"streak_window_bonus": clampf(float(up.get("streak_window_bonus", 0.0)), 0.0, 15.0),
+				"score_mult": clampf(float(up.get("score_mult", 1.0)), 0.5, 3.0),
+				"delivery_repair": clampf(float(up.get("delivery_repair", 0.0)), 0.0, 50.0),
+				"overload_resilience": clampf(float(up.get("overload_resilience", 1.0)), 0.5, 3.0),
+			})
+		if not cleaned_ups.is_empty():
+			out["station_upgrades"] = cleaned_ups
+
+	if incoming.has("routes") and incoming["routes"] is Dictionary and not incoming["routes"].is_empty():
+		var cleaned_routes: Dictionary = out["routes"].duplicate(true)
+		for rkey in incoming["routes"].keys():
+			var rraw = incoming["routes"][rkey]
+			if not (rraw is Dictionary):
+				continue
+			var rdef: Dictionary = cleaned_routes.get(rkey, cleaned_routes["balanced"]).duplicate(true)
+			cleaned_routes[str(rkey)] = {
+				"label": str(rraw.get("label", rdef.get("label", str(rkey)))),
+				"short": str(rraw.get("short", rdef.get("short", str(rkey)))),
+				"tug_accel_mult": clampf(float(rraw.get("tug_accel_mult", rdef["tug_accel_mult"])), 0.5, 2.0),
+				"tug_speed_mult": clampf(float(rraw.get("tug_speed_mult", rdef["tug_speed_mult"])), 0.5, 2.0),
+				"cable_speed_mult": clampf(float(rraw.get("cable_speed_mult", rdef["cable_speed_mult"])), 0.5, 2.0),
+				"load_penalty_mult": clampf(float(rraw.get("load_penalty_mult", rdef["load_penalty_mult"])), 0.2, 2.0),
+				"overload_resilience": clampf(float(rraw.get("overload_resilience", rdef["overload_resilience"])), 0.5, 2.5),
+				"damage_taken_mult": clampf(float(rraw.get("damage_taken_mult", rdef["damage_taken_mult"])), 0.4, 2.0),
+				"score_mult": clampf(float(rraw.get("score_mult", rdef["score_mult"])), 0.5, 2.5),
+				"repair_bonus": clampf(float(rraw.get("repair_bonus", rdef["repair_bonus"])), 0.0, 30.0),
+			}
+		out["routes"] = cleaned_routes
+
+	if incoming.has("space_events") and incoming["space_events"] is Dictionary:
+		var se: Dictionary = out["space_events"]
+		var ise: Dictionary = incoming["space_events"]
+		se["first_event_delay"] = clampf(float(ise.get("first_event_delay", se["first_event_delay"])), 2.0, 60.0)
+		se["period_sec"] = clampf(float(ise.get("period_sec", se["period_sec"])), 6.0, 90.0)
+		se["duration_sec"] = clampf(float(ise.get("duration_sec", se["duration_sec"])), 2.5, se["period_sec"] - 1.0)
+		if ise.has("types") and ise["types"] is Dictionary:
+			var etypes: Dictionary = se["types"]
+			for ek in ise["types"].keys():
+				var eraw = ise["types"][ek]
+				if not (eraw is Dictionary):
+					continue
+				var edef: Dictionary = etypes.get(ek, {"label": str(ek), "tractor_radius_delta": 0.0, "tractor_strength_delta": 0.0, "rock_speed_mult": 1.0, "overload_rate_mult": 1.0, "score_mult": 1.0, "streak_window_bonus": 0.0, "wind_force": [0.0, 0.0]})
+				etypes[str(ek)] = {
+					"label": str(eraw.get("label", edef["label"])),
+					"tractor_radius_delta": clampf(float(eraw.get("tractor_radius_delta", edef["tractor_radius_delta"])), -80.0, 150.0),
+					"tractor_strength_delta": clampf(float(eraw.get("tractor_strength_delta", edef["tractor_strength_delta"])), -250.0, 450.0),
+					"rock_speed_mult": clampf(float(eraw.get("rock_speed_mult", edef["rock_speed_mult"])), 0.5, 2.0),
+					"overload_rate_mult": clampf(float(eraw.get("overload_rate_mult", edef["overload_rate_mult"])), 0.5, 2.0),
+					"score_mult": clampf(float(eraw.get("score_mult", edef["score_mult"])), 0.5, 3.0),
+					"streak_window_bonus": clampf(float(eraw.get("streak_window_bonus", edef["streak_window_bonus"])), 0.0, 10.0),
+					"wind_force": _vec2_pair(eraw.get("wind_force", edef["wind_force"]), edef["wind_force"]),
+				}
+
+	if incoming.has("progression_phases") and incoming["progression_phases"] is Array and not incoming["progression_phases"].is_empty():
+		var cleaned_ph: Array = []
+		for ph in incoming["progression_phases"]:
+			if not (ph is Dictionary):
+				continue
+			var ew: Dictionary = {}
+			if ph.get("event_weights") is Dictionary:
+				for k in ph["event_weights"].keys():
+					ew[str(k)] = maxf(0.0, float(ph["event_weights"][k]))
+			var pw: Dictionary = {}
+			if ph.get("pod_weight_mults") is Dictionary:
+				for k in ph["pod_weight_mults"].keys():
+					pw[str(k)] = clampf(float(ph["pod_weight_mults"][k]), 0.1, 4.0)
+			cleaned_ph.append({
+				"id": str(ph.get("id", "phase_%d" % cleaned_ph.size())),
+				"label": str(ph.get("label", "阶段")),
+				"min_progress": clampf(float(ph.get("min_progress", 0.0)), 0.0, 1.0),
+				"rock_speed_mult": clampf(float(ph.get("rock_speed_mult", 1.0)), 0.5, 2.0),
+				"damage_mult": clampf(float(ph.get("damage_mult", 1.0)), 0.4, 2.0),
+				"event_period_mult": clampf(float(ph.get("event_period_mult", 1.0)), 0.5, 2.0),
+				"event_weights": ew,
+				"pod_weight_mults": pw,
+			})
+		if not cleaned_ph.is_empty():
+			out["progression_phases"] = cleaned_ph
 
 	if incoming.has("autosave") and incoming["autosave"] is Dictionary:
 		var av: Dictionary = out["autosave"]
@@ -320,7 +528,7 @@ func get_vec2(section: String, key: String, fallback: Vector2) -> Vector2:
 	return fallback
 
 
-func pick_pod_type(rng: RandomNumberGenerator) -> Dictionary:
+func pick_pod_type(rng: RandomNumberGenerator, weight_mults: Dictionary = {}) -> Dictionary:
 	var list: Array = config.get("pod_types", [])
 	if list.is_empty():
 		return {
@@ -332,14 +540,21 @@ func pick_pod_type(rng: RandomNumberGenerator) -> Dictionary:
 			"radius": 26.0,
 			"speed_min": 18.0,
 			"speed_max": 46.0,
+			"repair_hull": 0.0,
+			"bonus_time": 0.0,
+			"station_energy": 1,
 		}
 	var total_w := 0.0
 	for item in list:
-		total_w += maxf(0.01, float(item.get("weight", 1.0)))
+		var pid := str(item.get("id", "standard"))
+		var w_mult := maxf(0.1, float(weight_mults.get(pid, 1.0)))
+		total_w += maxf(0.01, float(item.get("weight", 1.0)) * w_mult)
 	var roll := rng.randf() * total_w
 	var accum := 0.0
 	for item in list:
-		accum += maxf(0.01, float(item.get("weight", 1.0)))
+		var pid := str(item.get("id", "standard"))
+		var w_mult := maxf(0.1, float(weight_mults.get(pid, 1.0)))
+		accum += maxf(0.01, float(item.get("weight", 1.0)) * w_mult)
 		if roll <= accum:
 			return item
 	return list[list.size() - 1]
@@ -379,3 +594,7 @@ func apply_to_hazards(hazards) -> void:
 	hazards.streak_window = float(hz.get("streak_window", hazards.streak_window))
 	if hz.has("rock_tiers") and hz["rock_tiers"] is Dictionary:
 		hazards.set_rock_tiers(hz["rock_tiers"])
+
+
+func apply_to_director(director) -> void:
+	director.apply_config(config)

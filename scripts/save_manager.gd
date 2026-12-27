@@ -45,7 +45,11 @@ static func serialize_entity_pod(pod: Dictionary) -> Dictionary:
 		"slot": int(pod.get("slot", -1)),
 		"tex_idx": int(pod.get("tex_idx", 0)),
 		"type_id": str(pod.get("type_id", "standard")),
+		"label": str(pod.get("label", "标准货舱")),
 		"score_mult": float(pod.get("score_mult", 1.0)),
+		"repair_hull": float(pod.get("repair_hull", 0.0)),
+		"bonus_time": float(pod.get("bonus_time", 0.0)),
+		"station_energy": int(pod.get("station_energy", 1)),
 	}
 
 
@@ -67,7 +71,11 @@ static func deserialize_entity_pod(raw: Dictionary) -> Dictionary:
 		"slot": int(raw.get("slot", -1)),
 		"tex_idx": maxi(0, int(raw.get("tex_idx", 0))),
 		"type_id": str(raw.get("type_id", "standard")),
+		"label": str(raw.get("label", "标准货舱")),
 		"score_mult": clampf(float(raw.get("score_mult", 1.0)), 0.25, 5.0),
+		"repair_hull": clampf(float(raw.get("repair_hull", 0.0)), 0.0, 100.0),
+		"bonus_time": clampf(float(raw.get("bonus_time", 0.0)), 0.0, 45.0),
+		"station_energy": clampi(int(raw.get("station_energy", 1)), 1, 5),
 	}
 
 
@@ -85,6 +93,8 @@ static func serialize_entity_rock(rock: Dictionary) -> Dictionary:
 		"tier": str(rock.get("tier", "medium")),
 		"scale": float(rock.get("scale", 0.55)),
 		"tex_idx": int(rock.get("tex_idx", 0)),
+		"emp_slow_sec": float(rock.get("emp_slow_sec", 0.0)),
+		"emp_slow_mult": float(rock.get("emp_slow_mult", 1.0)),
 	}
 
 
@@ -104,6 +114,8 @@ static func deserialize_entity_rock(raw: Dictionary) -> Dictionary:
 		"tier": str(raw.get("tier", "medium")),
 		"scale": clampf(float(raw.get("scale", 0.55)), 0.2, 2.0),
 		"tex_idx": maxi(0, int(raw.get("tex_idx", 0))),
+		"emp_slow_sec": clampf(float(raw.get("emp_slow_sec", 0.0)), 0.0, 8.0),
+		"emp_slow_mult": clampf(float(raw.get("emp_slow_mult", 1.0)), 0.35, 1.0),
 	}
 
 
@@ -116,7 +128,8 @@ static func build_run_snapshot(
 	towing,
 	hazards,
 	pods: Array,
-	rocks: Array
+	rocks: Array,
+	field_state: Dictionary = {}
 ) -> Dictionary:
 	var ser_pods: Array = []
 	for p in pods:
@@ -159,6 +172,7 @@ static func build_run_snapshot(
 		"towed": ser_towed,
 		"pods": ser_pods,
 		"rocks": ser_rocks,
+		"field_state": field_state.duplicate(true),
 	}
 
 

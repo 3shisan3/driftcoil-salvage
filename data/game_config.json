@@ -1,22 +1,21 @@
 {
   "schema_version": 1,
-  "field": {"upgrade_at": 2, "elite_at": 4, "reach_step": 22, "power_step": 90, "period": 6, "duration": 4, "surge": 180, "fog": 100, "repair": 14},
   "round": {
     "quota_goal": 5,
     "default_round_time": 90.0,
     "pod_count": 5,
-    "rock_count": 7,
+    "rock_count": 8,
     "pod_radius": 26.0,
     "station_pos": [1088.0, 152.0],
     "station_deliver_radius": 70.0,
     "station_rock_keepout": 112.0,
-    "station_tractor_extra_radius": 58.0,
-    "station_tractor_strength": 300.0
+    "station_tractor_extra_radius": 48.0,
+    "station_tractor_strength": 260.0
   },
   "tug": {
-    "accel": 1250.0,
+    "accel": 1120.0,
     "drag": 2.6,
-    "max_speed": 340.0,
+    "max_speed": 315.0,
     "radius": 24.0,
     "spawn_pos": [240.0, 480.0]
   },
@@ -31,8 +30,8 @@
     "rope_reel_speed": 320.0,
     "rope_adjust_speed": 180.0,
     "secondary_rope_scale": 0.72,
-    "load_accel_factor": 0.16,
-    "load_speed_factor": 0.07,
+    "load_accel_factor": 0.22,
+    "load_speed_factor": 0.11,
     "overload_tension_threshold": 0.92,
     "overload_rel_speed_threshold": 155.0,
     "overload_snap_time": 2.6
@@ -44,61 +43,329 @@
     "base_delivery_score": 100,
     "streak_bonus_score": 25,
     "streak_window": 6.0,
-      "rock_tiers": {
-      "ion": {"weight": 0.2, "scale_min": 0.42, "scale_max": 0.51, "speed_min": 48, "speed_max": 66, "damage": 16, "mass": 0.8},
+    "rock_tiers": {
       "small": {
-        "weight": 0.30,
+        "label": "轻型碎石",
+        "weight": 0.24,
         "scale_min": 0.40,
-        "scale_max": 0.49,
+        "scale_max": 0.48,
         "speed_min": 28.0,
         "speed_max": 46.0,
         "damage": 12.0,
-        "mass": 0.7
+        "mass": 0.7,
+        "sprite_indices": [0, 1, 2],
+        "emp_slow_sec": 0.0,
+        "emp_slow_mult": 1.0
       },
       "medium": {
-        "weight": 0.48,
+        "label": "中型陨岩",
+        "weight": 0.34,
         "scale_min": 0.50,
-        "scale_max": 0.61,
+        "scale_max": 0.60,
         "speed_min": 18.0,
         "speed_max": 34.0,
         "damage": 20.0,
-        "mass": 1.0
+        "mass": 1.0,
+        "sprite_indices": [2, 3, 4],
+        "emp_slow_sec": 0.0,
+        "emp_slow_mult": 1.0
       },
       "large": {
-        "weight": 0.22,
+        "label": "巨型陨岩",
+        "weight": 0.16,
         "scale_min": 0.62,
-        "scale_max": 0.74,
+        "scale_max": 0.72,
         "speed_min": 10.0,
         "speed_max": 22.0,
         "damage": 28.0,
-        "mass": 1.6
+        "mass": 1.6,
+        "sprite_indices": [4, 5],
+        "emp_slow_sec": 0.0,
+        "emp_slow_mult": 1.0
+      },
+      "ion": {
+        "label": "紫晶离子星",
+        "weight": 0.15,
+        "scale_min": 0.48,
+        "scale_max": 0.56,
+        "speed_min": 44.0,
+        "speed_max": 62.0,
+        "damage": 16.0,
+        "mass": 0.85,
+        "sprite_indices": [6],
+        "emp_slow_sec": 1.5,
+        "emp_slow_mult": 0.72
+      },
+      "magma": {
+        "label": "重铁磁星",
+        "weight": 0.11,
+        "scale_min": 0.56,
+        "scale_max": 0.66,
+        "speed_min": 14.0,
+        "speed_max": 26.0,
+        "damage": 30.0,
+        "mass": 1.9,
+        "sprite_indices": [7],
+        "emp_slow_sec": 0.0,
+        "emp_slow_mult": 1.0
       }
     }
   },
   "pod_types": [
-    {"id":"core", "label":"金核", "weight":0.35, "sprite_indices":[1], "mass":1.35, "score_mult":1.8, "radius":27, "speed_min":12, "speed_max":30},
-    {"id":"med", "label":"维修舱", "weight":0.35, "sprite_indices":[3], "mass":0.85, "score_mult":0.8, "radius":25, "speed_min":24, "speed_max":42},
     {
       "id": "standard",
       "label": "标准货舱",
-      "weight": 0.6,
+      "weight": 0.30,
       "sprite_indices": [0, 1],
       "mass": 1.0,
       "score_mult": 1.0,
       "radius": 26.0,
       "speed_min": 18.0,
-      "speed_max": 46.0
+      "speed_max": 44.0,
+      "repair_hull": 0.0,
+      "bonus_time": 0.0,
+      "station_energy": 1
     },
     {
       "id": "crate",
-      "label": "补给箱",
-      "weight": 0.4,
+      "label": "轻型补给箱",
+      "weight": 0.22,
       "sprite_indices": [2, 3],
-      "mass": 0.9,
+      "mass": 0.85,
       "score_mult": 1.0,
       "radius": 25.0,
       "speed_min": 22.0,
-      "speed_max": 48.0
+      "speed_max": 48.0,
+      "repair_hull": 0.0,
+      "bonus_time": 0.0,
+      "station_energy": 1
+    },
+    {
+      "id": "core",
+      "label": "金核反应舱",
+      "weight": 0.18,
+      "sprite_indices": [4],
+      "mass": 1.35,
+      "score_mult": 1.8,
+      "radius": 27.0,
+      "speed_min": 12.0,
+      "speed_max": 30.0,
+      "repair_hull": 0.0,
+      "bonus_time": 0.0,
+      "station_energy": 2
+    },
+    {
+      "id": "repair",
+      "label": "船体维修舱",
+      "weight": 0.16,
+      "sprite_indices": [5],
+      "mass": 0.90,
+      "score_mult": 0.85,
+      "radius": 25.0,
+      "speed_min": 20.0,
+      "speed_max": 42.0,
+      "repair_hull": 16.0,
+      "bonus_time": 0.0,
+      "station_energy": 1
+    },
+    {
+      "id": "chrono",
+      "label": "时序信标舱",
+      "weight": 0.14,
+      "sprite_indices": [6],
+      "mass": 0.95,
+      "score_mult": 1.15,
+      "radius": 26.0,
+      "speed_min": 18.0,
+      "speed_max": 38.0,
+      "repair_hull": 0.0,
+      "bonus_time": 6.0,
+      "station_energy": 1
+    }
+  ],
+  "station_upgrades": [
+    {
+      "level": 1,
+      "name": "基础阵列",
+      "energy_req": 0,
+      "tractor_radius_bonus": 0.0,
+      "tractor_strength_bonus": 0.0,
+      "streak_window_bonus": 0.0,
+      "score_mult": 1.0,
+      "delivery_repair": 0.0,
+      "overload_resilience": 1.0
+    },
+    {
+      "level": 2,
+      "name": "增压阵列",
+      "energy_req": 2,
+      "tractor_radius_bonus": 26.0,
+      "tractor_strength_bonus": 95.0,
+      "streak_window_bonus": 1.2,
+      "score_mult": 1.10,
+      "delivery_repair": 0.0,
+      "overload_resilience": 1.12
+    },
+    {
+      "level": 3,
+      "name": "超导核心",
+      "energy_req": 4,
+      "tractor_radius_bonus": 54.0,
+      "tractor_strength_bonus": 190.0,
+      "streak_window_bonus": 2.4,
+      "score_mult": 1.20,
+      "delivery_repair": 4.0,
+      "overload_resilience": 1.25
+    }
+  ],
+  "routes": {
+    "balanced": {
+      "label": "均衡航道",
+      "short": "均衡",
+      "tug_accel_mult": 1.0,
+      "tug_speed_mult": 1.0,
+      "cable_speed_mult": 1.0,
+      "load_penalty_mult": 1.0,
+      "overload_resilience": 1.0,
+      "damage_taken_mult": 1.0,
+      "score_mult": 1.0,
+      "repair_bonus": 0.0
+    },
+    "swift": {
+      "label": "疾航快运",
+      "short": "疾航",
+      "tug_accel_mult": 1.16,
+      "tug_speed_mult": 1.12,
+      "cable_speed_mult": 1.15,
+      "load_penalty_mult": 1.15,
+      "overload_resilience": 0.90,
+      "damage_taken_mult": 1.15,
+      "score_mult": 1.05,
+      "repair_bonus": 0.0
+    },
+    "heavy": {
+      "label": "重载双拖",
+      "short": "重载",
+      "tug_accel_mult": 0.96,
+      "tug_speed_mult": 0.92,
+      "cable_speed_mult": 0.95,
+      "load_penalty_mult": 0.65,
+      "overload_resilience": 1.35,
+      "damage_taken_mult": 0.82,
+      "score_mult": 1.08,
+      "repair_bonus": 4.0
+    }
+  },
+  "space_events": {
+    "first_event_delay": 6.0,
+    "period_sec": 14.0,
+    "duration_sec": 6.5,
+    "types": {
+      "tractor_surge": {
+        "label": "引力潮汐",
+        "tractor_radius_delta": 36.0,
+        "tractor_strength_delta": 180.0,
+        "rock_speed_mult": 1.0,
+        "overload_rate_mult": 0.90,
+        "score_mult": 1.0,
+        "streak_window_bonus": 0.0,
+        "wind_force": [0.0, 0.0]
+      },
+      "ion_storm": {
+        "label": "离子磁暴",
+        "tractor_radius_delta": -12.0,
+        "tractor_strength_delta": -100.0,
+        "rock_speed_mult": 1.16,
+        "overload_rate_mult": 1.22,
+        "score_mult": 1.12,
+        "streak_window_bonus": 0.0,
+        "wind_force": [0.0, 0.0]
+      },
+      "solar_wind": {
+        "label": "太阳风流",
+        "tractor_radius_delta": 0.0,
+        "tractor_strength_delta": 20.0,
+        "rock_speed_mult": 1.06,
+        "overload_rate_mult": 1.05,
+        "score_mult": 1.05,
+        "streak_window_bonus": 0.5,
+        "wind_force": [62.0, -34.0]
+      },
+      "salvage_rush": {
+        "label": "共振窗口",
+        "tractor_radius_delta": 18.0,
+        "tractor_strength_delta": 60.0,
+        "rock_speed_mult": 1.02,
+        "overload_rate_mult": 0.95,
+        "score_mult": 1.35,
+        "streak_window_bonus": 2.0,
+        "wind_force": [0.0, 0.0]
+      }
+    }
+  },
+  "progression_phases": [
+    {
+      "id": "early",
+      "label": "前期·外环",
+      "min_progress": 0.0,
+      "rock_speed_mult": 0.95,
+      "damage_mult": 0.92,
+      "event_period_mult": 1.15,
+      "event_weights": {
+        "tractor_surge": 0.45,
+        "salvage_rush": 0.35,
+        "solar_wind": 0.20,
+        "ion_storm": 0.0
+      },
+      "pod_weight_mults": {
+        "standard": 1.20,
+        "crate": 1.15,
+        "core": 0.75,
+        "repair": 1.00,
+        "chrono": 0.85
+      }
+    },
+    {
+      "id": "mid",
+      "label": "中期·增密",
+      "min_progress": 0.34,
+      "rock_speed_mult": 1.08,
+      "damage_mult": 1.00,
+      "event_period_mult": 1.00,
+      "event_weights": {
+        "tractor_surge": 0.28,
+        "salvage_rush": 0.27,
+        "solar_wind": 0.25,
+        "ion_storm": 0.20
+      },
+      "pod_weight_mults": {
+        "standard": 1.00,
+        "crate": 1.00,
+        "core": 1.15,
+        "repair": 1.05,
+        "chrono": 1.10
+      }
+    },
+    {
+      "id": "late",
+      "label": "后期·冲刺",
+      "min_progress": 0.67,
+      "rock_speed_mult": 1.20,
+      "damage_mult": 1.08,
+      "event_period_mult": 0.88,
+      "event_weights": {
+        "tractor_surge": 0.24,
+        "salvage_rush": 0.30,
+        "solar_wind": 0.22,
+        "ion_storm": 0.24
+      },
+      "pod_weight_mults": {
+        "standard": 0.85,
+        "crate": 0.85,
+        "core": 1.45,
+        "repair": 1.15,
+        "chrono": 1.25
+      }
     }
   ],
   "autosave": {

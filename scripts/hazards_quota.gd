@@ -57,6 +57,12 @@ var base_delivery_score: int = DEFAULT_BASE_SCORE
 var streak_bonus_score: int = DEFAULT_STREAK_BONUS
 var streak_window: float = DEFAULT_STREAK_WINDOW
 
+# M3 动态修饰因子（由 FieldDirector 随阶段/路线/事件实时下发，默认 1.0/0.0 兼容 M2 单测）
+var damage_mult: float = 1.0
+var score_mult_bonus: float = 1.0
+var streak_window_bonus: float = 0.0
+var rock_speed_mult: float = 1.0
+
 var elapsed: float = 0.0
 var time_left: float = DEFAULT_ROUND_TIME
 var hull: float = DEFAULT_HULL_MAX
@@ -89,6 +95,10 @@ func reset(new_round_length: float = -1.0, new_quota_goal: int = -1) -> void:
 	hits_taken = 0
 	damage_taken_total = 0.0
 	snaps_by_rock = 0
+	damage_mult = 1.0
+	score_mult_bonus = 1.0
+	streak_window_bonus = 0.0
+	rock_speed_mult = 1.0
 
 
 func set_rock_tiers(tiers: Dictionary) -> void:
@@ -119,14 +129,19 @@ func make_rock_spec(rng: RandomNumberGenerator, tier: String = "") -> Dictionary
 	var cfg: Dictionary = rock_tiers[chosen]
 	var scale_factor := rng.randf_range(float(cfg.scale_min), float(cfg.scale_max))
 	var speed := rng.randf_range(float(cfg.speed_min), float(cfg.speed_max))
+	var sprite_indices = cfg.get("sprite_indices", [])
 	return {
 		"tier": chosen,
+		"label": str(cfg.get("label", chosen)),
 		"scale": scale_factor,
 		"radius": 64.0 * scale_factor * 0.78,
 		"speed": speed,
 		"damage": float(cfg.damage),
 		"mass": float(cfg.mass),
 		"spin": rng.randf_range(-0.32, 0.32),
+		"sprite_indices": sprite_indices.duplicate() if sprite_indices is Array else [],
+		"emp_slow_sec": float(cfg.get("emp_slow_sec", 0.0)),
+		"emp_slow_mult": float(cfg.get("emp_slow_mult", 1.0)),
 	}
 
 
@@ -167,12 +182,12 @@ func step_timer(delta: float) -> Dictionary:
 	}
 
 
-func step_drifters(items: Array, delta: float, play_rect: Rect2, default_radius: float = 26.0) -> void:
+func step_drifters(items: Array, delta: float, play_rect: Rect2, default_radius: float = 26.0, speed_scale: float = 1.0) -> void:
 	for item in items:
 		var pos: Vector2 = item.pos
 		var vel: Vector2 = item.vel
 		var radius: float = float(item.get("radius", default_radius))
-		pos += vel * delta
+		pos += vel * (delta * speed_scale)
 		var min_x := play_rect.position.x + radius
 		var max_x := play_rect.end.x - radius
 		var min_y := play_rect.position.y + radius
@@ -282,7 +297,7 @@ func resolve_tug_rock_collision(
 			var rel_speed: float = maxf(0.0, -(tug_vel - rock.vel).dot(push))
 			var base_dmg: float = float(rock.get("damage", 20.0))
 			var speed_bonus: float = clampf((rel_speed - 180.0) * 0.04, 0.0, 8.0)
-			var total_dmg := roundf(base_dmg + speed_bonus)
+			var total_dmg := maxf(1.0, roundf((base_dmg + speed_bonus) * damage_mult))
 			hull = maxf(0.0, hull - total_dmg)
 			hit_cooldown = invuln_duration
 			hits_taken += 1
@@ -306,6 +321,8 @@ func resolve_tug_rock_collision(
 				"push_pos": rock.pos + push * min_dist,
 				"shake": shake_amt,
 				"destroyed": hull <= 0.0,
+				"emp_slow_sec": float(rock.get("emp_slow_sec", 0.0)),
+				"emp_slow_mult": float(rock.get("emp_slow_mult", 1.0)),
 			}
 
 	return {"hit": false}
@@ -356,14 +373,15 @@ func process_deliveries(
 		if pod.pos.distance_to(station_pos) <= deliver_radius:
 			var rem := towing.remove_delivered(i)
 			if rem.get("ok", false):
-				if elapsed - last_delivery_elapsed <= streak_window:
+				var eff_streak_win := streak_window + streak_window_bonus
+				if elapsed - last_delivery_elapsed <= eff_streak_win:
 					deliveries_streak += 1
 				else:
 					deliveries_streak = 1
 				last_delivery_elapsed = elapsed
 				var bonus := (deliveries_streak - 1) * streak_bonus_score
 				var score_mult: float = clampf(float(pod.get("score_mult", 1.0)), 0.25, 5.0)
-				var points := int(roundf(float(base_delivery_score) * score_mult)) + bonus
+				var points := int(roundf(float(base_delivery_score) * score_mult * score_mult_bonus)) + bonus
 				quota += 1
 				score += points
 				delivered.append({

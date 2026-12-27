@@ -47,6 +47,16 @@
 | 音效 | `assets/audio/error_004.ogg` | Kenney Interface Sounds · `Audio/error_004.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
 | 音效 | `assets/audio/toggle_001.ogg` | Kenney Interface Sounds · `Audio/toggle_001.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
 | 音效 | `assets/audio/click_001.ogg` | Kenney Interface Sounds · `Audio/click_001.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/pod_core.png` | Kenney Sci-Fi RTS · `PNG/Retina/Structure/scifiStructure_02.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/pod_repair.png` | Kenney Sci-Fi RTS · `PNG/Retina/Structure/scifiStructure_14.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/pod_chrono.png` | Kenney Sci-Fi RTS · `PNG/Retina/Structure/scifiStructure_03.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/rock_ion.png` | Kenney Sci-Fi RTS · `PNG/Retina/Environment/scifiEnvironment_01.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/rock_magma.png` | Kenney Sci-Fi RTS · `PNG/Retina/Environment/scifiEnvironment_04.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/station_lv2.png` | Kenney Sci-Fi RTS · `PNG/Retina/Structure/scifiStructure_10.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 美术 | `assets/sprites/station_lv3.png` | Kenney Sci-Fi RTS · `PNG/Retina/Structure/scifiStructure_04.png` | https://kenney.nl/assets/sci-fi-rts | Kenney | CC0 1.0 |
+| 音效 | `assets/audio/station_upgrade.ogg` | Kenney Interface Sounds · `Audio/maximize_006.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| 音效 | `assets/audio/event_alert.ogg` | Kenney Interface Sounds · `Audio/glitch_002.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
+| 音效 | `assets/audio/repair_ok.ogg` | Kenney Interface Sounds · `Audio/confirmation_003.ogg` | https://kenney.nl/assets/interface-sounds | Kenney | CC0 1.0 |
 | 字体 | `assets/fonts/NotoSansSC-Medium.otf` | Noto Sans SC Medium（共享库 `noto-sans-sc-medium`） | https://github.com/notofonts/noto-cjk/raw/main/Sans/SubsetOTF/SC/NotoSansSC-Medium.otf | Google / Adobe（Noto CJK Project） | SIL OFL 1.1 |
 | 许可文本 | `assets/licenses/kenney-ui-pack-License.txt` | Kenney UI Pack 原始 `License.txt` | https://kenney.nl/assets/ui-pack | Kenney | CC0 1.0 |
 | 许可文本 | `assets/licenses/kenney-game-icons-License.txt` | Kenney Game Icons 原始 `license.txt` | https://kenney.nl/assets/game-icons | Kenney | CC0 1.0 |

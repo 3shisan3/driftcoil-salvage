@@ -1,9 +1,10 @@
 extends Node2D
 
-# 碎星牵引站 · M2 完整主循环
+# 碎星牵引站 · M3 完整主循环
 # 接入：系统 A 抛缆拖曳物理（towing.gd）+ 系统 B 碎星/船体/配额（hazards_quota.gd）
 # + M2-3 存档与读档（save_manager.gd）+ M2-4 设置与输入（settings_manager.gd）
 # + M2-5 数据驱动配置表（config_loader.gd + data/game_config.json）
+# + M3-1/M3-2 场域导演（field_director.gd：5 类货舱、5 类碎星、牵引站 3 级升级、4 种空间事件、3 条路线与前中后期曲线）
 # 状态机：title（标题）→ playing（对局，可暂停）→ won / lost（结算）→ 重开 / 返回标题
 
 const TowingScript = preload("res://scripts/towing.gd")
@@ -11,6 +12,7 @@ const HazardQuotaScript = preload("res://scripts/hazards_quota.gd")
 const ConfigLoaderScript = preload("res://scripts/config_loader.gd")
 const SaveManagerScript = preload("res://scripts/save_manager.gd")
 const SettingsManagerScript = preload("res://scripts/settings_manager.gd")
+const FieldDirectorScript = preload("res://scripts/field_director.gd")
 
 const VIEW_SIZE := Vector2(1280.0, 720.0)
 const PLAY_RECT := Rect2(24.0, 78.0, 1232.0, 606.0)
@@ -31,11 +33,21 @@ const REBINDABLE_ACTIONS := [
 
 const TEX_TUG := preload("res://assets/sprites/tug.png")
 const TEX_STATION := preload("res://assets/sprites/station.png")
+const TEX_STATION_LV2 := preload("res://assets/sprites/station_lv2.png")
+const TEX_STATION_LV3 := preload("res://assets/sprites/station_lv3.png")
+const TEX_STATIONS := [
+	TEX_STATION,
+	TEX_STATION_LV2,
+	TEX_STATION_LV3,
+]
 const TEX_PODS := [
 	preload("res://assets/sprites/pod_orange.png"),
 	preload("res://assets/sprites/pod_orange_b.png"),
 	preload("res://assets/sprites/crate_blue.png"),
 	preload("res://assets/sprites/crate_orange.png"),
+	preload("res://assets/sprites/pod_core.png"),
+	preload("res://assets/sprites/pod_repair.png"),
+	preload("res://assets/sprites/pod_chrono.png"),
 ]
 const TEX_ROCKS := [
 	preload("res://assets/sprites/rock_a.png"),
@@ -44,6 +56,8 @@ const TEX_ROCKS := [
 	preload("res://assets/sprites/rock_d.png"),
 	preload("res://assets/sprites/rock_e.png"),
 	preload("res://assets/sprites/rock_f.png"),
+	preload("res://assets/sprites/rock_ion.png"),
+	preload("res://assets/sprites/rock_magma.png"),
 ]
 const TEX_BTN_FLAT := preload("res://assets/ui/button_rectangle_depth_flat.png")
 const TEX_BTN_GLOSS := preload("res://assets/ui/button_rectangle_depth_gloss.png")
@@ -66,12 +80,16 @@ const SFX_LOSE := preload("res://assets/audio/error_004.ogg")
 const SFX_DETACH := preload("res://assets/audio/toggle_001.ogg")
 const SFX_CLICK := preload("res://assets/audio/click_001.ogg")
 const SFX_MISS := preload("res://assets/audio/drop_001.ogg")
+const SFX_UPGRADE := preload("res://assets/audio/station_upgrade.ogg")
+const SFX_EVENT := preload("res://assets/audio/event_alert.ogg")
+const SFX_REPAIR := preload("res://assets/audio/repair_ok.ogg")
 
 var config_loader: ConfigLoaderScript = ConfigLoaderScript.new()
 var save_mgr: SaveManagerScript = SaveManagerScript.new()
 var settings_mgr: SettingsManagerScript = SettingsManagerScript.new()
 var towing: TowingScript = TowingScript.new()
 var hazards: HazardQuotaScript = HazardQuotaScript.new()
+var director: FieldDirectorScript = FieldDirectorScript.new()
 
 # 数据驱动配置字段（由 data/game_config.json 下发）
 var quota_goal: int = 5
@@ -101,6 +119,7 @@ var bg_elapsed := 0.0
 var round_length := 90.0
 var round_time_override := -1.0
 var config_path_override := ""
+var route_override := ""
 var round_num := 0
 var shake := 0.0
 var message := ""
@@ -142,8 +161,8 @@ var hud_layer: CanvasLayer
 var overlay_layer: CanvasLayer
 var quota_label: Label
 var field_label: Label
-var weather_seed := 0
-var field: Dictionary
+var field_mods: Dictionary = {}
+var route_buttons: Dictionary = {}
 var hull_label: Label
 var time_label: Label
 var tow_label: Label
@@ -225,7 +244,6 @@ func _load_game_config() -> void:
 
 func _apply_config() -> void:
 	var cfg: Dictionary = config_loader.config
-	field = cfg.get("field", {"upgrade_at":2,"elite_at":4,"reach_step":22,"power_step":90,"period":16,"duration":7,"surge":180,"fog":100,"repair":14})
 	var r: Dictionary = cfg.get("round", {})
 	var t: Dictionary = cfg.get("tug", {})
 	var av: Dictionary = cfg.get("autosave", {})
@@ -253,6 +271,10 @@ func _apply_config() -> void:
 
 	config_loader.apply_to_towing(towing)
 	config_loader.apply_to_hazards(hazards)
+	config_loader.apply_to_director(director)
+	if route_override != "":
+		director.set_route(route_override)
+	_sync_field_modifiers()
 
 	round_length = round_time_override if round_time_override > 0.0 else default_round_time
 	hazards.round_length = round_length
@@ -432,7 +454,8 @@ func _build_hud() -> void:
 	_make_icon(hud_layer, ICON_TARGET, Vector2(20.0, 15.0), Vector2(36.0, 36.0), Color(1.0, 0.84, 0.45))
 	quota_label = _make_label(hud_layer, "", Vector2(62.0, 12.0), 28, Color(1.0, 0.86, 0.55))
 	quota_label.add_theme_constant_override("outline_size", 4)
-	field_label = _make_label(hud_layer, "", Vector2(24, 76), 17, Color.AQUAMARINE)
+	field_label = _make_label(hud_layer, "", Vector2(24.0, 72.0), 16, Color(0.68, 0.94, 0.96))
+	field_label.add_theme_constant_override("outline_size", 3)
 	_rebuild_quota_stars()
 
 	hull_label = _make_label(hud_layer, "", Vector2(378.0, 6.0), 20, Color(0.75, 0.95, 0.85))
@@ -515,12 +538,26 @@ func _build_overlays() -> void:
 	title_tagline = _make_label(title_card, "%d 秒内抛缆回收 %d 个漂流货舱，拖回右上角牵引站" % [int(roundf(round_length)), quota_goal], Vector2(0.0, 148.0), 21, Color(0.88, 0.94, 1.0))
 	title_tagline.size = Vector2(700.0, 30.0)
 	title_tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_controls = _make_label(title_card, "", Vector2(56.0, 190.0), 17, Color(0.72, 0.82, 0.96))
-	title_controls.size = Vector2(588.0, 138.0)
+	title_controls = _make_label(title_card, "", Vector2(56.0, 184.0), 16, Color(0.72, 0.82, 0.96))
+	title_controls.size = Vector2(588.0, 106.0)
 	title_controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	title_controls.add_theme_constant_override("line_spacing", 7)
+	title_controls.add_theme_constant_override("line_spacing", 5)
 
-	title_save_label = _make_label(title_card, "暂无存档记录", Vector2(40.0, 342.0), 16, Color(0.75, 0.9, 0.78))
+	# 战术路线切换（M3-2：均衡 / 疾航 / 重载，支持鼠标点击或 1/2/3 键）
+	var route_x := 64.0
+	var route_specs := [
+		["balanced", "1 均衡航道"],
+		["swift", "2 疾航快运"],
+		["heavy", "3 重载双拖"],
+	]
+	for idx in range(route_specs.size()):
+		var rid: String = route_specs[idx][0]
+		var rtxt: String = route_specs[idx][1]
+		var rbtn := _make_button(title_card, rtxt, Rect2(route_x + idx * 194.0, 294.0, 184.0, 38.0), _on_select_route.bind(rid), Color(0.24, 0.38, 0.56), 17)
+		route_buttons[rid] = rbtn
+	_refresh_route_buttons()
+
+	title_save_label = _make_label(title_card, "暂无存档记录", Vector2(40.0, 344.0), 16, Color(0.75, 0.9, 0.78))
 	title_save_label.size = Vector2(620.0, 34.0)
 	title_save_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
@@ -677,6 +714,9 @@ func _build_audio() -> void:
 	sfx["detach"] = _make_sfx(SFX_DETACH, -4.0)
 	sfx["click"] = _make_sfx(SFX_CLICK, -8.0)
 	sfx["miss"] = _make_sfx(SFX_MISS, -6.0)
+	sfx["upgrade"] = _make_sfx(SFX_UPGRADE, -2.0)
+	sfx["event"] = _make_sfx(SFX_EVENT, -5.0)
+	sfx["repair"] = _make_sfx(SFX_REPAIR, -3.0)
 
 
 func _play_sfx(key: String) -> void:
@@ -913,9 +953,9 @@ func _perform_save(save_type: String, run_active: bool) -> bool:
 		towing,
 		hazards,
 		pods,
-		rocks
+		rocks,
+		director.serialize_state()
 	)
-	snap["weather_seed"] = weather_seed
 	var res: Dictionary = save_mgr.save_data(career, snap, save_type)
 	last_save_ok = bool(res.get("ok", false))
 	if last_save_ok:
@@ -992,8 +1032,13 @@ func _load_saved_game() -> bool:
 	hazards.hull = clampf(float(run.get("hull", hazards.hull_max)), 0.0, hazards.hull_max)
 	hazards.hit_cooldown = maxf(0.0, float(run.get("hit_cooldown", 0.0)))
 	hazards.elapsed = maxf(0.0, float(run.get("elapsed", 0.0)))
-	weather_seed = int(run.get("weather_seed", 0))
-	_refresh_field()
+	var saved_field = run.get("field_state", {})
+	if saved_field is Dictionary and not saved_field.is_empty():
+		director.deserialize_state(saved_field)
+	else:
+		director.reset(int(run.get("weather_seed", 0)), director.route_id)
+	_sync_field_modifiers()
+	_refresh_route_buttons()
 	hazards.time_left = clampf(float(run.get("time_left", round_length)), 0.0, round_length)
 	hazards.deliveries_streak = maxi(0, int(run.get("deliveries_streak", 0)))
 	hazards.last_delivery_elapsed = float(run.get("last_delivery_elapsed", -99.0))
@@ -1093,6 +1138,8 @@ func _parse_test_params() -> void:
 			round_time_override = maxf(1.0, float(value))
 		elif key == "config":
 			config_path_override = value
+		elif key == "route":
+			route_override = value
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--autoplay":
 			autoplay = true
@@ -1106,6 +1153,8 @@ func _parse_test_params() -> void:
 			round_time_override = maxf(1.0, float(arg.get_slice("=", 1)))
 		elif arg.begins_with("--config="):
 			config_path_override = arg.get_slice("=", 1)
+		elif arg.begins_with("--route="):
+			route_override = arg.get_slice("=", 1)
 
 
 func _rect_center(ctrl: Control) -> Array:
@@ -1133,6 +1182,8 @@ func _publish_state() -> void:
 		"settings_reset": _rect_center(settings_reset_btn),
 		"settings_close": _rect_center(settings_close_btn),
 	}
+	for rk in route_buttons.keys():
+		ui_points["route_" + rk] = _rect_center(route_buttons[rk])
 	for act in REBINDABLE_ACTIONS:
 		if keybind_buttons.has(act):
 			ui_points["bind_" + act] = _rect_center(keybind_buttons[act])
@@ -1179,6 +1230,16 @@ func _publish_state() -> void:
 		"career_rounds_won": int(career.get("rounds_won", 0)),
 		"config_source": config_loader.source_path,
 		"config_version": int(config_loader.config.get("schema_version", 1)),
+		"station_level": director.station_level,
+		"station_energy": director.station_energy,
+		"station_name": str(field_mods.get("station_name", "基础阵列")),
+		"route_id": director.route_id,
+		"phase_id": director.phase_id,
+		"active_event": director.active_event,
+		"events_triggered": director.events_triggered,
+		"emp_active": director.emp_timer > 0.0,
+		"pod_type_count": (config_loader.config.get("pod_types", []) as Array).size(),
+		"rock_tier_count": (config_loader.config.get("hazards", {}).get("rock_tiers", {}) as Dictionary).size(),
 		"ui": ui_points,
 	}
 	JavaScriptBridge.eval("window.__driftcoil = %s; window.__driftcoilReady = true;" % JSON.stringify(payload), true)
@@ -1240,8 +1301,9 @@ func _setup_round() -> void:
 
 	towing.reset()
 	hazards.reset(round_length, quota_goal)
-	weather_seed = 0 if autoplay else randi_range(0, 65535)
-	_refresh_field()
+	var wseed := (20261227 + round_num * 97) if autoplay else randi_range(1, 65535)
+	director.reset(wseed, director.route_id)
+	_sync_field_modifiers()
 	_rebuild_quota_stars()
 
 	shake = 0.0
@@ -1267,9 +1329,13 @@ func _instantiate_pod_from_dict(pod_data: Dictionary) -> Dictionary:
 	var tex_idx: int = clampi(int(pod_data.get("tex_idx", 0)), 0, TEX_PODS.size() - 1)
 	sprite.texture = TEX_PODS[tex_idx]
 	sprite.position = pod_data.pos
-	match pod_data.get("type_id", ""):
-		"core": sprite.modulate = Color.GOLD
-		"med": sprite.modulate = Color.SPRING_GREEN
+	match str(pod_data.get("type_id", "")):
+		"core":
+			sprite.modulate = Color(1.0, 0.92, 0.58, 1.0)
+		"repair", "med":
+			sprite.modulate = Color(0.72, 1.0, 0.80, 1.0)
+		"chrono":
+			sprite.modulate = Color(0.72, 0.94, 1.0, 1.0)
 	sprite.scale = Vector2(0.56, 0.56)
 	sprite.rotation = float(pod_data.get("rot", 0.0))
 	world.add_child(sprite)
@@ -1282,10 +1348,10 @@ func _spawn_pod() -> void:
 	var pos := _random_field_pos(170.0, 180.0)
 	var angle := rng.randf_range(0.0, TAU)
 	var base_speed := rng.randf_range(18.0, 46.0)
-	var tex_idx: int = rng.randi_range(0, TEX_PODS.size() - 1)
+	var tex_idx: int = rng.randi_range(0, 3)
 	var rot := rng.randf_range(-PI, PI)
 	var spin := rng.randf_range(-0.45, 0.45)
-	var ptype: Dictionary = config_loader.pick_pod_type(type_rng)
+	var ptype: Dictionary = config_loader.pick_pod_type(type_rng, director.get_pod_weight_multipliers())
 	var indices: Array = ptype.get("sprite_indices", [tex_idx])
 	if not indices.is_empty():
 		tex_idx = clampi(int(indices[type_rng.randi_range(0, indices.size() - 1)]), 0, TEX_PODS.size() - 1)
@@ -1301,6 +1367,10 @@ func _spawn_pod() -> void:
 		"mass": float(ptype.get("mass", 1.0)),
 		"score_mult": float(ptype.get("score_mult", 1.0)),
 		"type_id": str(ptype.get("id", "standard")),
+		"label": str(ptype.get("label", "标准货舱")),
+		"repair_hull": float(ptype.get("repair_hull", 0.0)),
+		"bonus_time": float(ptype.get("bonus_time", 0.0)),
+		"station_energy": int(ptype.get("station_energy", 1)),
 		"tex_idx": tex_idx,
 	}
 	pods.append(_instantiate_pod_from_dict(pod_data))
@@ -1319,7 +1389,9 @@ func _instantiate_rock_from_dict(rock_data: Dictionary) -> Dictionary:
 	elif tier == "small":
 		sprite.modulate = Color(0.86, 0.94, 1.0, 1.0)
 	elif tier == "ion":
-		sprite.modulate = Color.VIOLET
+		sprite.modulate = Color(0.90, 0.72, 1.0, 1.0)
+	elif tier == "magma":
+		sprite.modulate = Color(1.0, 0.68, 0.56, 1.0)
 	sprite.rotation = float(rock_data.get("rot", 0.0))
 	world.add_child(sprite)
 	rock_data["node"] = sprite
@@ -1331,7 +1403,10 @@ func _spawn_rock() -> void:
 	var pos := _random_field_pos(140.0, 190.0)
 	var angle := rng.randf_range(0.0, TAU)
 	var spec: Dictionary = hazards.make_rock_spec(rng)
-	var tex_idx: int = rng.randi_range(0, TEX_ROCKS.size() - 1)
+	var tex_idx: int = rng.randi_range(0, 5)
+	var spec_indices: Array = spec.get("sprite_indices", [])
+	if not spec_indices.is_empty():
+		tex_idx = clampi(int(spec_indices[type_rng.randi_range(0, spec_indices.size() - 1)]), 0, TEX_ROCKS.size() - 1)
 	var rot := rng.randf_range(-PI, PI)
 	var rock_data := {
 		"pos": pos,
@@ -1344,6 +1419,8 @@ func _spawn_rock() -> void:
 		"tier": str(spec.tier),
 		"scale": float(spec.scale),
 		"tex_idx": tex_idx,
+		"emp_slow_sec": float(spec.get("emp_slow_sec", 0.0)),
+		"emp_slow_mult": float(spec.get("emp_slow_mult", 1.0)),
 	}
 	rocks.append(_instantiate_rock_from_dict(rock_data))
 
@@ -1484,6 +1561,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				_detach_all()
 			else:
 				_detach_last()
+	elif key == KEY_1:
+		if state == "title" or (state == "playing" and not paused):
+			_on_select_route("balanced")
+	elif key == KEY_2:
+		if state == "title" or (state == "playing" and not paused):
+			_on_select_route("swift")
+	elif key == KEY_3:
+		if state == "title" or (state == "playing" and not paused):
+			_on_select_route("heavy")
 
 
 # ---------------------------------------------------------------- 主循环
@@ -1500,8 +1586,6 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 
-		_refresh_field()
-
 	if state == "playing" and not paused:
 		bg_elapsed += delta
 		var timer_ev: Dictionary = hazards.step_timer(delta)
@@ -1509,6 +1593,16 @@ func _process(delta: float) -> void:
 			message = "警告：剩余不足 %d 秒！" % int(roundf(hazards.urgent_threshold))
 			message_timer = 1.6
 			_play_sfx("miss")
+
+		var dir_ev: Dictionary = director.step(delta, hazards.quota, hazards.quota_goal, hazards.elapsed, hazards.round_length)
+		_sync_field_modifiers()
+		if str(dir_ev.get("event_started", "")) != "":
+			_play_sfx("event")
+			message = "空间事件：%s（%.0fs）" % [director.active_event_label, director.event_time_left]
+			message_timer = 2.0
+		elif bool(dir_ev.get("phase_changed", false)):
+			message = "进入 %s" % director.phase_label
+			message_timer = 1.6
 
 		shake = maxf(0.0, shake - 34.0 * delta)
 		message_timer = maxf(0.0, message_timer - delta)
@@ -1575,7 +1669,11 @@ func _update_tug(delta: float) -> void:
 			input_dir.y += 1.0
 
 	if input_dir.length_squared() > 0.0:
-		tug_vel += input_dir.normalized() * tug_accel * towing.get_accel_multiplier() * delta
+		var drive := input_dir if input_dir.length() <= 1.0 else input_dir.normalized()
+		tug_vel += drive * tug_accel * towing.get_accel_multiplier() * delta
+	var wind_f: Vector2 = field_mods.get("wind_force", Vector2.ZERO)
+	if wind_f.length_squared() > 0.01:
+		tug_vel += wind_f * delta
 	tug_vel *= exp(-tug_drag * delta)
 	var max_speed := tug_max_speed * towing.get_max_speed_multiplier()
 	if tug_vel.length() > max_speed:
@@ -1609,6 +1707,9 @@ func _update_tug(delta: float) -> void:
 	if hazards.hit_cooldown > 0.0:
 		var blink := 0.55 + 0.45 * sin(bg_elapsed * 28.0)
 		tug_sprite.modulate = Color(1.0, 0.45 + 0.55 * blink, 0.45 + 0.55 * blink, 1.0)
+	elif director.emp_timer > 0.0:
+		var emp_pulse := 0.65 + 0.35 * sin(bg_elapsed * 18.0)
+		tug_sprite.modulate = Color(0.75 + 0.25 * emp_pulse, 0.65, 1.0, 1.0)
 	else:
 		tug_sprite.modulate = Color(1.0, 1.0, 1.0, 1.0)
 
@@ -1617,10 +1718,13 @@ func _update_tug(delta: float) -> void:
 		tug_vel = hit_res.new_tug_vel
 		shake = maxf(shake, float(hit_res.shake))
 		_play_sfx("hit")
+		var emp_hit := director.apply_emp_from_rock(hit_res)
+		if emp_hit:
+			_sync_field_modifiers()
 		var dmg := int(roundf(float(hit_res.damage)))
 		if sim_log:
-			print("[%.1f] HIT rock tier=%s dmg=%d hull=%.0f" % [hazards.elapsed, str(hit_res.tier), dmg, hazards.hull])
-		message = "船体受损 -%d" % dmg
+			print("[%.1f] HIT rock tier=%s dmg=%d hull=%.0f emp=%s" % [hazards.elapsed, str(hit_res.tier), dmg, hazards.hull, str(emp_hit)])
+		message = "离子减速！船体受损 -%d" % dmg if emp_hit else "船体受损 -%d" % dmg
 		message_timer = 1.4
 		if hit_res.destroyed:
 			_finish_round(false, "船体破损归零")
@@ -1688,18 +1792,73 @@ func _detach_all() -> void:
 	message_timer = 1.1
 
 
-func _refresh_field() -> void:
-	var stage := int(hazards.quota >= field.upgrade_at) + int(hazards.quota >= field.elite_at)
-	var cycle := floori(hazards.elapsed / field.period)
-	var active: bool = cycle > 0 and fmod(hazards.elapsed, field.period) < field.duration
-	var boost := 0
-	if active:
-		boost = field.surge if hash(Vector2i(weather_seed, cycle)) % 2 == 0 else -field.fog
-	var base: Dictionary = config_loader.config.round
-	station_tractor_extra_radius = base.station_tractor_extra_radius + stage * field.reach_step
-	station_tractor_strength = maxf(50, base.station_tractor_strength + stage * field.power_step + boost)
-	var weather := "磁暴减弱" if boost < 0 else ("潮汐增强" if active else "平静")
-	field_label.text = "牵引站 Lv.%d  ·  %s   |   金核高分  绿舱维修  紫星高速" % [stage + 1, weather]
+func _on_select_route(rid: String) -> void:
+	if not director.set_route(rid):
+		return
+	_sync_field_modifiers()
+	_refresh_route_buttons()
+	_play_sfx("click")
+	if state == "playing":
+		message = "切换航道：%s" % str(field_mods.get("route_label", rid))
+		message_timer = 1.3
+		_update_hud()
+	_publish_state()
+
+
+func _refresh_route_buttons() -> void:
+	for rid in route_buttons.keys():
+		var btn: Button = route_buttons[rid]
+		if not is_instance_valid(btn):
+			continue
+		var selected: bool = (rid == director.route_id)
+		var tint := Color(0.22, 0.62, 0.52) if selected else Color(0.24, 0.36, 0.52)
+		btn.add_theme_stylebox_override("normal", _button_style(TEX_BTN_GLOSS if selected else TEX_BTN_FLAT, tint))
+		btn.add_theme_stylebox_override("hover", _button_style(TEX_BTN_GLOSS, tint.lightened(0.15)))
+
+
+func _sync_field_modifiers() -> void:
+	field_mods = director.get_effective_modifiers(config_loader.config)
+	station_tractor_extra_radius = float(field_mods.get("tractor_extra_radius", station_tractor_extra_radius))
+	station_tractor_strength = float(field_mods.get("tractor_strength", station_tractor_strength))
+	tug_accel = float(field_mods.get("tug_accel", tug_accel))
+	tug_max_speed = float(field_mods.get("tug_max_speed", tug_max_speed))
+	towing.cable_speed = float(field_mods.get("cable_speed", towing.cable_speed))
+	towing.load_accel_factor = float(field_mods.get("load_accel_factor", towing.load_accel_factor))
+	towing.load_speed_factor = float(field_mods.get("load_speed_factor", towing.load_speed_factor))
+	towing.overload_snap_time = float(field_mods.get("overload_snap_time", towing.overload_snap_time))
+	hazards.damage_mult = float(field_mods.get("damage_mult", 1.0))
+	hazards.rock_speed_mult = float(field_mods.get("rock_speed_mult", 1.0))
+	hazards.score_mult_bonus = float(field_mods.get("score_mult", 1.0))
+	hazards.streak_window_bonus = float(field_mods.get("streak_window_bonus", 0.0))
+
+	if station_sprite != null and is_instance_valid(station_sprite):
+		var st_idx := clampi(director.station_level - 1, 0, TEX_STATIONS.size() - 1)
+		station_sprite.texture = TEX_STATIONS[st_idx]
+	if station_label != null and is_instance_valid(station_label):
+		station_label.text = "牵引站 Lv.%d" % director.station_level
+	if field_label != null and is_instance_valid(field_label):
+		var ev_str := director.active_event_label
+		if director.active_event != "calm" and director.event_time_left > 0.0:
+			ev_str = "%s %.0fs" % [director.active_event_label, ceilf(director.event_time_left)]
+		var emp_str := "  [EMP减速]" if director.emp_timer > 0.0 else ""
+		field_label.text = "站 Lv.%d %s  ·  %s  ·  事件:%s  ·  路线:%s(1/2/3)%s" % [
+			director.station_level,
+			str(field_mods.get("station_name", "基础阵列")),
+			director.phase_label,
+			ev_str,
+			str(field_mods.get("route_short", "均衡")),
+			emp_str,
+		]
+		if director.active_event == "ion_storm":
+			field_label.add_theme_color_override("font_color", Color(0.95, 0.62, 1.0))
+		elif director.active_event == "salvage_rush":
+			field_label.add_theme_color_override("font_color", Color(1.0, 0.90, 0.48))
+		elif director.active_event == "solar_wind":
+			field_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.52))
+		elif director.active_event == "tractor_surge":
+			field_label.add_theme_color_override("font_color", Color(0.55, 0.96, 1.0))
+		else:
+			field_label.add_theme_color_override("font_color", Color(0.68, 0.94, 0.96))
 
 
 func _update_towed(delta: float) -> void:
@@ -1726,8 +1885,12 @@ func _update_towed(delta: float) -> void:
 
 
 func _update_drifters(delta: float) -> void:
-	hazards.step_drifters(pods, delta, PLAY_RECT, pod_radius)
-	hazards.step_drifters(rocks, delta, PLAY_RECT, 28.0)
+	var wind_f: Vector2 = field_mods.get("wind_force", Vector2.ZERO)
+	if wind_f.length_squared() > 0.01:
+		for pod in pods:
+			pod.vel = (pod.vel + wind_f * 0.25 * delta).limit_length(95.0)
+	hazards.step_drifters(pods, delta, PLAY_RECT, pod_radius, 1.0)
+	hazards.step_drifters(rocks, delta, PLAY_RECT, 28.0, hazards.rock_speed_mult)
 	hazards.deflect_rocks_from_station(rocks, station_pos, station_rock_keepout, delta)
 	hazards.resolve_rock_rock_collisions(rocks)
 	hazards.resolve_rock_pod_collisions(rocks, pods)
@@ -1748,20 +1911,36 @@ func _check_delivery() -> void:
 		return
 	for entry in res.delivered:
 		var pod: Dictionary = entry.pod
-		if pod.get("type_id") == "med":
-			hazards.hull = minf(hazards.hull_max, hazards.hull + field.repair)
+		var dir_res: Dictionary = director.on_pod_delivered(pod, hazards)
+		_sync_field_modifiers()
 		if pod.has("node") and is_instance_valid(pod.node):
 			pod.node.queue_free()
-		_play_sfx("salvage")
+		if bool(dir_res.get("upgraded", false)):
+			_play_sfx("upgrade")
+		elif float(dir_res.get("repaired_hull", 0.0)) > 0.5:
+			_play_sfx("repair")
+		else:
+			_play_sfx("salvage")
 		var pts: int = int(entry.points)
 		var streak: int = int(entry.streak)
-		if sim_log:
-			print("[%.1f] deliver quota=%d score=%d streak=%d" % [hazards.elapsed, hazards.quota, hazards.score, streak])
+		var extras: PackedStringArray = []
 		if streak >= 2:
-			message = "回收成功 +%d（连交 ×%d）" % [pts, streak]
+			extras.append("连交×%d" % streak)
+		if float(dir_res.get("repaired_hull", 0.0)) > 0.5:
+			extras.append("船体+%d" % int(roundf(float(dir_res.repaired_hull))))
+		if float(dir_res.get("time_added", 0.0)) > 0.2:
+			extras.append("时间+%.0fs" % float(dir_res.time_added))
+		if bool(dir_res.get("upgraded", false)):
+			extras.append("牵引站升至Lv.%d!" % int(dir_res.station_level))
+		if sim_log:
+			print("[%.1f] deliver type=%s quota=%d score=%d streak=%d st_lv=%d" % [
+				hazards.elapsed, str(pod.get("type_id", "standard")), hazards.quota, hazards.score, streak, director.station_level
+			])
+		if extras.is_empty():
+			message = "回收%s +%d" % [str(pod.get("label", "货舱")), pts]
 		else:
-			message = "回收成功 +%d" % pts
-		message_timer = 1.5
+			message = "回收%s +%d（%s）" % [str(pod.get("label", "货舱")), pts, " · ".join(extras)]
+		message_timer = 1.8
 		if not res.won:
 			_spawn_pod()
 	if res.won:
@@ -1925,13 +2104,15 @@ func _autoplay_control(delta: float) -> void:
 	var to_target := desired.normalized() if desired.length() > 0.01 else Vector2.RIGHT
 	var move := to_target
 
+	var throttle := 1.0
 	if not pod.is_empty():
 		var to_pod0: Vector2 = pod.pos - tug_pos
 		var dist0 := to_pod0.length()
-		var throttle: float = clampf((dist0 - 55.0) / 220.0, 0.14, 1.0)
-		move = to_pod0.normalized() * throttle
+		throttle = clampf((dist0 - 48.0) / 200.0, 0.25, 1.0)
+		move = to_pod0.normalized()
 
 	var perp := to_target.rotated(PI * 0.5)
+	var avoiding := false
 	for rock in rocks:
 		var rel: Vector2 = rock.pos - tug_pos
 		var d := rel.length()
@@ -1941,15 +2122,18 @@ func _autoplay_control(delta: float) -> void:
 		if along > -30.0 and along < 150.0 and absf(lateral) < safe and d > 0.01:
 			var side: float = -1.0 if lateral >= 0.0 else 1.0
 			move += perp * side * (1.0 - absf(lateral) / safe) * 2.3
+			avoiding = true
 		if d < float(rock.radius) + 46.0 and d > 0.01:
 			move += (tug_pos - rock.pos).normalized() * 2.8
-	ai_move = move.normalized() if move.length() > 0.01 else to_target
+			avoiding = true
+	var dir_out := move.normalized() if move.length() > 0.01 else to_target
+	ai_move = dir_out * (1.0 if avoiding else throttle)
 
 	if not pod.is_empty() and not towing.cable_active and not towing.is_full():
 		var to_pod: Vector2 = pod.pos - tug_pos
 		var dist := to_pod.length()
 		var aim_err: float = absf(angle_difference(tug_angle, to_pod.angle())) * dist
-		if dist > 8.0 and dist < towing.cable_max_len - 20.0 and aim_err < 20.0:
+		if dist > 8.0 and dist < towing.cable_max_len - 20.0 and (aim_err < 24.0 or (dist < 72.0 and absf(angle_difference(tug_angle, to_pod.angle())) < 0.45)):
 			if not _is_line_blocked_by_rock(tug_pos, pod.pos):
 				_launch_cable()
 
@@ -1967,9 +2151,39 @@ func _draw() -> void:
 	draw_rect(PLAY_RECT, Color(0.35, 0.55, 0.85, 0.16), false, 2.0)
 
 	var pulse := 0.5 + 0.5 * sin(bg_elapsed * 2.2)
-	draw_arc(station_pos, station_deliver_radius + station_tractor_extra_radius, 0.0, TAU, 56, Color(0.38, 0.78, 0.98, 0.11), 1.5)
+	# M3-1 空间事件环境视觉反馈（程序化粒子/波纹特效）
+	if director.active_event == "solar_wind":
+		var wf: Vector2 = field_mods.get("wind_force", Vector2(62.0, -34.0)).normalized()
+		for i in range(10):
+			var base_x := fmod(i * 137.0 + bg_elapsed * 95.0, PLAY_RECT.size.x) + PLAY_RECT.position.x
+			var base_y := PLAY_RECT.position.y + 42.0 + fmod(i * 67.0, PLAY_RECT.size.y - 84.0)
+			var p0 := Vector2(base_x, base_y)
+			draw_line(p0, p0 + wf * 44.0, Color(1.0, 0.72, 0.36, 0.20), 2.0, true)
+	elif director.active_event == "ion_storm":
+		draw_rect(PLAY_RECT, Color(0.68, 0.34, 0.96, 0.06 + 0.04 * pulse), true)
+	elif director.active_event == "salvage_rush":
+		draw_arc(station_pos, station_deliver_radius + 24.0 + 10.0 * pulse, 0.0, TAU, 56, Color(1.0, 0.88, 0.36, 0.36), 3.0)
+
+	var tractor_col := Color(0.38, 0.78, 0.98, 0.14)
+	if director.active_event == "tractor_surge":
+		tractor_col = Color(0.42, 1.0, 0.86, 0.28 + 0.12 * pulse)
+	elif director.active_event == "ion_storm":
+		tractor_col = Color(0.76, 0.46, 0.98, 0.22)
+	draw_arc(station_pos, station_deliver_radius + station_tractor_extra_radius, 0.0, TAU, 56, tractor_col, 2.0)
 	draw_arc(station_pos, station_deliver_radius, 0.0, TAU, 48, Color(0.45, 0.85, 1.0, 0.45 + 0.2 * pulse), 3.0)
 	draw_arc(station_pos, station_deliver_radius + 10.0 + 4.0 * pulse, 0.0, TAU, 48, Color(0.45, 0.85, 1.0, 0.16), 2.0)
+
+	# 特殊货舱与特殊碎星的识别光环（程序化特效辅助真实素材）
+	for pod in pods:
+		_draw_pod_aura(pod, pulse)
+	for pod in towing.towed:
+		_draw_pod_aura(pod, pulse)
+	for rock in rocks:
+		var rtier := str(rock.get("tier", "medium"))
+		if rtier == "ion":
+			draw_arc(rock.pos, float(rock.radius) + 4.0 + 2.0 * pulse, 0.0, TAU, 24, Color(0.78, 0.46, 1.0, 0.45), 2.0)
+		elif rtier == "magma":
+			draw_arc(rock.pos, float(rock.radius) + 3.0, 0.0, TAU, 24, Color(1.0, 0.42, 0.26, 0.40), 2.0)
 
 	for seg in towing.get_rope_segments(tug_pos, tug_angle):
 		var from_pt: Vector2 = seg.from
@@ -2009,3 +2223,14 @@ func _draw() -> void:
 			base + back * flame_len,
 			base - side2 * 6.0,
 		]), Color(0.55, 0.82, 1.0, 0.75), 3.0, true)
+
+
+func _draw_pod_aura(pod: Dictionary, pulse: float) -> void:
+	var tid := str(pod.get("type_id", "standard"))
+	var pr := float(pod.get("radius", pod_radius)) + 5.0 + 2.0 * pulse
+	if tid == "core":
+		draw_arc(pod.pos, pr, 0.0, TAU, 28, Color(1.0, 0.84, 0.28, 0.52), 2.2)
+	elif tid == "repair" or tid == "med":
+		draw_arc(pod.pos, pr, 0.0, TAU, 28, Color(0.38, 0.98, 0.62, 0.48), 2.0)
+	elif tid == "chrono":
+		draw_arc(pod.pos, pr, 0.0, TAU, 28, Color(0.42, 0.88, 1.0, 0.48), 2.0)

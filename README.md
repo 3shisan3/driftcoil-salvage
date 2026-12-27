@@ -11,7 +11,7 @@
 - 失败/胜利条件：配额达到 5 个即胜利；计时归零仍未达配额或船体耐久归零即失败；结算后可重开或返回标题。
 - 手感要点：拖船惯性加速/滑行，船头跟随速度方向；货舱挂在缆绳末端按张力牵引（松弛时缆绳下垂、绷紧时变红并显示张力百分比），拖曳越多加速越慢；货舱撞上碎星会崩断缆绳，可按 X 主动解缆。
 
-当前进度：M0 立项骨架、M1 核心玩法垂直切片、M2 系统完整度（M2-1 抛缆与拖曳物理、M2-2 碎星/船体/配额、M2-3 存档与读档、M2-4 设置与输入、M2-5 数据驱动配置表）已全部完成，下一步进入 M3 内容与数值。
+当前进度：M0 立项骨架、M1 核心玩法垂直切片、M2 系统完整度已全部完成，当前推进 M3 内容与数值（已完成 M3-1 5 类货舱/5 类碎星/牵引站 3 级升级/4 种空间事件、M3-2 前中后期 3 阶段 × 3 战术路线数据驱动数值平衡与可复现单测）。
 
 ## 操作
 
@@ -21,6 +21,7 @@
 | 空格 | 向船头方向抛缆；命中货舱即挂上拖缆（链式队列最多同时拖 2 个，碎星会阻挡缆绳）；标题/结算界面开始或重开 |
 | Q / E | 拖曳时收缆 / 放缆，手动微调缆绳长度 |
 | X / Shift+X | 解开队尾缆绳 / 紧急一键全解缆 |
+| 1 / 2 / 3 | 切换战术航道（均衡航道 / 疾航快运 / 重载双拖），标题与局内实时生效 |
 | F5 / F9 | 手动存档 / 快速读档（支持刷新或重进后在标题页点「继续任务」恢复真实进度） |
 | Esc | 暂停 / 继续；关闭设置；结算界面返回标题 |
 | R | 重新开始本局 |
@@ -33,12 +34,14 @@
 # 本地 headless 自检（退出码 0、无脚本错误）
 "D:\Dev\Godot\godot.cmd" --headless --path . --quit-after 300
 
-# M2 全部单元与联动测试（共 5 套、120 项断言，全通过退出码 0）
+# M2 + M3 全部单元与数值平衡测试（共 7 套、181 项断言，全通过退出码 0）
 "D:\Dev\Godot\godot.cmd" --headless --path . -s res://scripts/test_towing.gd
 "D:\Dev\Godot\godot.cmd" --headless --path . -s res://scripts/test_hazards_quota.gd
 "D:\Dev\Godot\godot.cmd" --headless --path . -s res://scripts/test_save_manager.gd
 "D:\Dev\Godot\godot.cmd" --headless --path . -s res://scripts/test_settings_manager.gd
 "D:\Dev\Godot\godot.cmd" --headless --path . -s res://scripts/test_config_loader.gd
+"D:\Dev\Godot\godot.cmd" --headless --path . -s res://scripts/test_field_director.gd
+"D:\Dev\Godot\godot.cmd" --headless --path . -s res://scripts/test_m3_balance.gd
 
 # 首次导入资产（新增/替换素材后执行）
 "D:\Dev\Godot\godot.cmd" --headless --path . --import
@@ -62,6 +65,9 @@ python tools\smoke_flow.py --docs docs --date YYYYMMDD
 
 # M2 持久化与 60s 稳态验收：数据配置加载、手动/自动存档 IndexedDB 刷新恢复、设置音量/改绑刷新生效、60s 稳态运行
 python tools\smoke_m2_persistence.py --docs docs --date YYYYMMDD
+
+# M3 内容与存档恢复验收：5 类货舱/5 类碎星、牵引站升级、路线切换、空间事件与刷新读档恢复
+python tools\smoke_m3_features.py --docs docs --date YYYYMMDD
 ```
 
 - 测试钩子（仅测试用，不影响正常游玩）：URL 查询参数 `?autoplay=1`（内置自动试玩）、`?start=1`（跳过标题）、`?round_time=8`（改本局时长）、`?config=<path>`（指定配置表）；命令行用户参数 `-- --autoplay --start --auto-quit --sim-log --round-time=8 --config=<path>`（headless 自检，`DRIFTCOIL_RESULT` 输出结果）。Web 端会把状态写入 `window.__driftcoil` 供冒烟脚本断言。
